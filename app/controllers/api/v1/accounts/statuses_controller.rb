@@ -8,6 +8,7 @@ class Api::V1::Accounts::StatusesController < Api::V1::Accounts::BaseController
 
   def index
     cache_if_unauthenticated!
+    Ghostnode::Backfill.enqueue_for_profile(@account, current_user, params) # GhostNode fork
     @statuses = load_statuses
     render json: @statuses, each_serializer: REST::StatusSerializer, relationships: StatusRelationshipsPresenter.new(@statuses, current_user&.account_id)
   end
