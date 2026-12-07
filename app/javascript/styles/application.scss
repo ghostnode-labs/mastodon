@@ -24,3 +24,7 @@
 @use 'mastodon/dashboard';
 @use 'mastodon/rtl';
 @use 'mastodon/rich_text';
+
+// GhostNode fork: GhostNode look (same tokens as ghostnode-labs.dev) + native role marks
+@use 'ghostnode/theme';
+@use 'ghostnode/role_marks';
