@@ -51,7 +51,7 @@ module ApplicationHelper
 
     html_options = name if block
 
-    if omniauth_only? && Devise.mappings[:user].omniauthable? && User.omniauth_providers.size == 1
+    if (omniauth_only? || GhostnodeSso.one_click?) && Devise.mappings[:user].omniauthable? && User.omniauth_providers.size == 1
       target = omniauth_authorize_path(:user, User.omniauth_providers[0])
       html_options ||= {}
       html_options[:method] = :post

@@ -98,10 +98,19 @@ module User::Omniauthable
         agreement: true,
         external: true,
         account_attributes: {
-          username: ensure_unique_username(ensure_valid_username(auth.uid)),
+          username: ensure_unique_username(ghostnode_username(auth)),
           display_name: display_name_from_auth(auth),
         },
       }
+    end
+
+    # GhostNode: prefer the GhostNode user name; fall back to the subject id when the name is
+    # empty after cleaning or blocked by the admin's username rules.
+    def ghostnode_username(auth)
+      candidate = ensure_valid_username(GhostnodeSso.username_source(auth))
+      return ensure_valid_username(auth.uid.to_s) if candidate.blank? || UsernameBlock.matches?(candidate, allow_with_approval: false)
+
+      candidate
     end
 
     def ensure_unique_username(starting_username)

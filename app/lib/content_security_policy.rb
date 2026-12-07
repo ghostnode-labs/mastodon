@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'ghostnode_sso' # GhostNode fork: this file is loaded from an initializer, before autoloading
+
 class ContentSecurityPolicy
   def base_host
     Rails.configuration.x.web_domain
@@ -19,7 +21,7 @@ class ContentSecurityPolicy
   end
 
   def sso_host
-    return unless ENV['ONE_CLICK_SSO_LOGIN'] == 'true' && ENV['OMNIAUTH_ONLY'] == 'true' && Devise.omniauth_providers.length == 1
+    return unless GhostnodeSso.one_click?
 
     provider = Devise.omniauth_configs[Devise.omniauth_providers[0]]
     @sso_host ||= begin
