@@ -16,6 +16,10 @@ version is always this repository, branch `ghostnode`.
 | Source link | `config/mastodon.yml`                                                                                                          | Default repository `ghostnode-labs/mastodon`, version metadata `+ghostnode` (AGPL source offer)    |
 | Role marks  | `app/javascript/mastodon/components/role_marks/`, `components/display_name/no-domain.tsx`, `styles/ghostnode/_role_marks.scss` | Coloured seal with check next to display names for highlighted roles (posts, notifications, cards) |
 | Design      | `styles/ghostnode/_theme.scss`, `styles/application.scss`                                                                      | GhostNode look (same tokens as ghostnode-labs.dev), dark + light, contrast ≥ 4.5:1, text ≥ 12px    |
+| Sign-in | `app/lib/ghostnode_sso.rb`, `user/omniauthable.rb`, CSP/initial state/helpers | `GHOSTNODE_ONE_CLICK_SSO=true` + `ONE_CLICK_SSO_LOGIN=true`: "Sign in" goes straight to GhostNode, the password form stays at `/auth/sign_in` (owner emergency access). New SSO accounts get the GhostNode user name (`preferred_username`) instead of the numeric id; fallback to the id if empty/blocked; identities stay bound to `sub` |
+| Post length | `status_length_validator.rb`, `form/admin_settings.rb`, admin → Appearance | Admin setting "Character limit for posts" (500–10000, empty = 500), announced to apps via the instance API |
+
+Tests: `spec/ghostnode/`, `app/javascript/mastodon/components/role_marks/role_marks.test.tsx`.
 
 ## Build & run
 
