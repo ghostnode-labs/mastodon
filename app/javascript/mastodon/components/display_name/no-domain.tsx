@@ -4,6 +4,7 @@ import classNames from 'classnames';
 
 import { AnimateEmojiProvider } from '../emoji/context';
 import { EmojiHTML } from '../emoji/html';
+import { RoleMarks } from '../role_marks';
 import { Skeleton } from '../skeleton';
 
 import type { DisplayNameProps } from './index';
@@ -31,6 +32,7 @@ export const DisplayNameWithoutDomain: FC<
           </strong>
         )}
       </bdi>
+      <RoleMarks account={account} />
       {children}
     </AnimateEmojiProvider>
   );
