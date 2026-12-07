@@ -97,6 +97,8 @@ en:
         custom_robots_html: <a href="%{path}">Syntax</a>
         email_footer_text: Optional text that appears in the footer of newsletter emails only.
         favicon: WEBP, PNG, GIF or JPG. Overrides the default Mastodon favicon with a custom icon.
+        ghostnode_backfill_enabled: Loads up to the configured number of the latest public posts of a remote account when someone from this server follows it or views its profile, so new servers do not show empty profiles. At most once per day per account and 20 accounts per hour.
+        ghostnode_backfill_limit: Maximum number of posts loaded per account (10–100, empty = 40).
         landing_page: Selects what page new visitors see when they first arrive on your server. If you select "Trends", then trends needs to be enabled in the Discovery Settings. If you select "Local feed", then "Access to live feeds featuring local posts" needs to be set to "Everyone" in the Discovery Settings.
         mascot: Overrides the illustration in the advanced web interface.
         media_cache_retention_period: Media files from posts made by remote users are cached on your server. When set to a positive value, media will be deleted after the specified number of days. If the media data is requested after it is deleted, it will be re-downloaded, if the source content is still available. Due to restrictions on how often link preview cards poll third-party sites, it is recommended to set this value to at least 14 days, or link preview cards will not be updated on demand before that time.
@@ -320,6 +322,8 @@ en:
         custom_robots: Custom robots.txt
         email_footer_text: Additional footer text
         favicon: Favicon
+        ghostnode_backfill_enabled: Load older posts of remote accounts
+        ghostnode_backfill_limit: Number of backfilled posts
         landing_page: Landing page for new visitors
         local_live_feed_access: Access to live feeds featuring local posts
         local_topic_feed_access: Access to hashtag and link feeds featuring local posts

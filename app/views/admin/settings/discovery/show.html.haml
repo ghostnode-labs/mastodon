@@ -75,5 +75,17 @@
               as: :boolean,
               wrapper: :with_label
 
+  -# GhostNode fork: backfill of remote accounts' posts
+  .fields-group
+    = f.input :ghostnode_backfill_enabled,
+              as: :boolean,
+              wrapper: :with_label
+
+  .fields-group
+    = f.input :ghostnode_backfill_limit,
+              as: :string,
+              wrapper: :with_block_label,
+              input_html: { inputmode: 'numeric' }
+
   .actions
     = f.button :button, t('generic.save_changes'), type: :submit

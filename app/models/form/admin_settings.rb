@@ -5,6 +5,7 @@ class Form::AdminSettings
 
   include AuthorizedFetchHelper
 
+  # GhostNode fork: ghostnode_backfill_enabled / ghostnode_backfill_limit (Ghostnode::Backfill)
   KEYS = %i(
     site_contact_username
     site_contact_email
@@ -41,6 +42,8 @@ class Form::AdminSettings
     favicon
     min_age
     status_character_limit
+    ghostnode_backfill_enabled
+    ghostnode_backfill_limit
     local_live_feed_access
     remote_live_feed_access
     local_topic_feed_access
@@ -62,6 +65,7 @@ class Form::AdminSettings
     backups_retention_period
     min_age
     status_character_limit
+    ghostnode_backfill_limit
   ).freeze
 
   BOOLEAN_KEYS = %i(
@@ -81,6 +85,7 @@ class Form::AdminSettings
     wrapstodon
     postpone_confirmation_emails
     override_robots
+    ghostnode_backfill_enabled
   ).freeze
 
   UPLOAD_KEYS = %i(
@@ -119,6 +124,7 @@ class Form::AdminSettings
   validates :media_cache_retention_period, :content_cache_retention_period, :backups_retention_period, numericality: { only_integer: true }, allow_blank: true, if: -> { defined?(@media_cache_retention_period) || defined?(@content_cache_retention_period) || defined?(@backups_retention_period) }
   validates :min_age, numericality: { only_integer: true }, allow_blank: true, if: -> { defined?(@min_age) }
   validates :status_character_limit, numericality: { only_integer: true, in: StatusLengthValidator::LIMIT_RANGE }, allow_blank: true, if: -> { defined?(@status_character_limit) } # GhostNode fork
+  validates :ghostnode_backfill_limit, numericality: { only_integer: true, in: Ghostnode::Backfill::LIMIT_RANGE }, allow_blank: true, if: -> { defined?(@ghostnode_backfill_limit) } # GhostNode fork
   validates :site_short_description, length: { maximum: DESCRIPTION_LIMIT }, if: -> { defined?(@site_short_description) }
   validates :thumbnail_description, length: { maximum: DESCRIPTION_LIMIT }, if: -> { defined?(@thumbnail_description) }
   validates :status_page_url, url: true, allow_blank: true
