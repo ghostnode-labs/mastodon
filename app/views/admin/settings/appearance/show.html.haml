@@ -28,6 +28,9 @@
                 required: false
 
   .fields-group
+    = f.input :status_character_limit, as: :string, wrapper: :with_block_label, input_html: { inputmode: 'numeric' }
+
+  .fields-group
     = f.input :custom_css,
               as: :text,
               input_html: { rows: 8 },

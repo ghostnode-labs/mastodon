@@ -40,6 +40,7 @@ class Form::AdminSettings
     app_icon
     favicon
     min_age
+    status_character_limit
     local_live_feed_access
     remote_live_feed_access
     local_topic_feed_access
@@ -60,6 +61,7 @@ class Form::AdminSettings
     content_cache_retention_period
     backups_retention_period
     min_age
+    status_character_limit
   ).freeze
 
   BOOLEAN_KEYS = %i(
@@ -116,6 +118,7 @@ class Form::AdminSettings
   validates :remote_topic_feed_access, inclusion: { in: FEED_ACCESS_MODES }, if: -> { defined?(@remote_topic_feed_access) }
   validates :media_cache_retention_period, :content_cache_retention_period, :backups_retention_period, numericality: { only_integer: true }, allow_blank: true, if: -> { defined?(@media_cache_retention_period) || defined?(@content_cache_retention_period) || defined?(@backups_retention_period) }
   validates :min_age, numericality: { only_integer: true }, allow_blank: true, if: -> { defined?(@min_age) }
+  validates :status_character_limit, numericality: { only_integer: true, in: StatusLengthValidator::LIMIT_RANGE }, allow_blank: true, if: -> { defined?(@status_character_limit) } # GhostNode fork
   validates :site_short_description, length: { maximum: DESCRIPTION_LIMIT }, if: -> { defined?(@site_short_description) }
   validates :thumbnail_description, length: { maximum: DESCRIPTION_LIMIT }, if: -> { defined?(@thumbnail_description) }
   validates :status_page_url, url: true, allow_blank: true

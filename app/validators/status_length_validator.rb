@@ -2,19 +2,27 @@
 
 class StatusLengthValidator < ActiveModel::Validator
   MAX_CHARS = 500
+  LIMIT_RANGE = (500..10_000) # GhostNode fork: admin setting status_character_limit
+
+  # GhostNode fork: limit from the admin setting status_character_limit (empty = MAX_CHARS),
+  # used only when it lies within LIMIT_RANGE.
+  def self.max_chars
+    value = Setting.status_character_limit.to_i
+    LIMIT_RANGE.cover?(value) ? value : MAX_CHARS
+  end
   URL_PLACEHOLDER_CHARS = 23
   URL_PLACEHOLDER = 'x' * 23
 
   def validate(status)
     return unless status.local? && !status.reblog?
 
-    status.errors.add(:text, I18n.t('statuses.over_character_limit', max: MAX_CHARS)) if too_long?(status)
+    status.errors.add(:text, I18n.t('statuses.over_character_limit', max: self.class.max_chars)) if too_long?(status)
   end
 
   private
 
   def too_long?(status)
-    countable_length(combined_text(status)) > MAX_CHARS
+    countable_length(combined_text(status)) > self.class.max_chars
   end
 
   def countable_length(str)
