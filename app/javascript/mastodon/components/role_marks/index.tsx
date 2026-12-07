@@ -32,6 +32,33 @@ function rolesOf(account: Account | AccountShapeFull | null | undefined) {
     .slice(0, MAX_MARKS);
 }
 
+/** GhostNode seal with check – used for role marks and role badges. Colour via --gn-role-color. */
+export const RoleSeal: FC = () => (
+  <svg viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
+    <path
+      className='gn-role-mark__seal'
+      d='M12 1.5l2.6 2 3.2-.4 1.2 3 3 1.2-.4 3.2 2 2.6-2 2.6.4 3.2-3 1.2-1.2 3-3.2-.4-2.6 2-2.6-2-3.2.4-1.2-3-3-1.2.4-3.2-2-2.6 2-2.6-.4-3.2 3-1.2 1.2-3 3.2.4z'
+    />
+    <path
+      className='gn-role-mark__check'
+      d='M7.5 12.4l3 3 6-6.3'
+      fill='none'
+      strokeWidth='2.4'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    />
+  </svg>
+);
+
+/** Inline style that sets the role colour (only valid #rrggbb values, never free CSS). */
+export function roleColorStyle(
+  color: string | undefined,
+): CSSProperties | undefined {
+  return color && COLOR_RE.test(color)
+    ? ({ '--gn-role-color': color } as CSSProperties)
+    : undefined;
+}
+
 export const RoleMarks: FC<{
   account: Account | AccountShapeFull | null | undefined;
 }> = ({ account }) => {
@@ -47,26 +74,9 @@ export const RoleMarks: FC<{
           role='img'
           aria-label={role.name}
           title={role.name}
-          style={
-            COLOR_RE.test(role.color)
-              ? ({ '--gn-role-color': role.color } as CSSProperties)
-              : undefined
-          }
+          style={roleColorStyle(role.color)}
         >
-          <svg viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
-            <path
-              className='gn-role-mark__seal'
-              d='M12 1.5l2.6 2 3.2-.4 1.2 3 3 1.2-.4 3.2 2 2.6-2 2.6.4 3.2-3 1.2-1.2 3-3.2-.4-2.6 2-2.6-2-3.2.4-1.2-3-3-1.2.4-3.2-2-2.6 2-2.6-.4-3.2 3-1.2 1.2-3 3.2.4z'
-            />
-            <path
-              className='gn-role-mark__check'
-              d='M7.5 12.4l3 3 6-6.3'
-              fill='none'
-              strokeWidth='2.4'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            />
-          </svg>
+          <RoleSeal />
         </span>
       ))}
     </span>

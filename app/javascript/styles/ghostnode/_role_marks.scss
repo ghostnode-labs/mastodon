@@ -39,3 +39,38 @@
     stroke: Canvas;
   }
 }
+
+// GhostNode role badges in profiles (account_header/badges.tsx): tinted in the role colour, seal as icon.
+// Text keeps the normal text colour (contrast ≥ 4.5:1 on the tint); the colour only marks frame and icon.
+.gn-role-badge.gn-role-badge {
+  --gn-role-color: var(--color-text-brand, #38d5e6);
+
+  background-color: color-mix(
+    in srgb,
+    var(--gn-role-color) 16%,
+    var(--color-bg-secondary, #0e1620)
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--gn-role-color) 60%, transparent);
+  font-weight: 600;
+
+  > svg {
+    height: 16px;
+    opacity: 1;
+  }
+
+  .gn-role-mark__seal {
+    fill: var(--gn-role-color);
+  }
+
+  .gn-role-mark__check {
+    stroke: #fff;
+  }
+}
+
+@media (forced-colors: active) {
+  .gn-role-badge.gn-role-badge {
+    box-shadow: none;
+    outline: 1px solid CanvasText;
+  }
+}

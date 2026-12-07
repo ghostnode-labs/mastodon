@@ -3,21 +3,18 @@ import type { FC } from 'react';
 
 import { FormattedMessage } from 'react-intl';
 
-import { UserIcon } from '@phosphor-icons/react';
-
 import { fetchRelationships } from '@/mastodon/actions/accounts';
 import { useAccount } from '@/mastodon/hooks/useAccount';
-import type { AccountRole } from '@/mastodon/models/account';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 
 import {
-  AdminBadge,
   AutomatedBadge,
   Badge,
   BlockedBadge,
   GroupBadge,
   MutedBadge,
 } from '../badge';
+import { RoleSeal, roleColorStyle } from '../role_marks';
 
 import classes from './styles.module.scss';
 
@@ -46,27 +43,19 @@ export const AccountBadges: FC<{ accountId: string }> = ({ accountId }) => {
   const domain = account.acct.includes('@')
     ? account.acct.split('@')[1]
     : localDomain;
+  // GhostNode fork: every highlighted role as a GhostNode badge – role colour + seal (components/role_marks)
   account.roles.forEach((role) => {
-    if (isAdminBadge(role)) {
-      badges.push(
-        <AdminBadge
-          key={role.id}
-          label={role.name}
-          domain={`(${domain})`}
-          roleId={role.id}
-        />,
-      );
-    } else {
-      badges.push(
-        <Badge
-          icon={<UserIcon />}
-          key={role.id}
-          label={role.name}
-          domain={`(${domain})`}
-          roleId={role.id}
-        />,
-      );
-    }
+    badges.push(
+      <Badge
+        icon={<RoleSeal />}
+        key={role.id}
+        label={role.name}
+        domain={`(${domain})`}
+        roleId={role.id}
+        className='gn-role-badge'
+        style={roleColorStyle(role.color)}
+      />,
+    );
   });
 
   if (account.bot) {
@@ -109,8 +98,3 @@ export const AccountBadges: FC<{ accountId: string }> = ({ accountId }) => {
 
   return <div className={classes.badges}>{badges}</div>;
 };
-
-function isAdminBadge(role: AccountRole) {
-  const name = role.name.toLowerCase();
-  return name === 'admin' || name === 'owner';
-}
