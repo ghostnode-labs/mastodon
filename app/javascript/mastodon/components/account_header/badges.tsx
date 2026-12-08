@@ -14,7 +14,7 @@ import {
   GroupBadge,
   MutedBadge,
 } from '../badge';
-import { RoleSeal, roleColorStyle } from '../role_marks';
+import { RoleBadgeImage, roleColorStyle } from '../role_marks';
 
 import classes from './styles.module.scss';
 
@@ -47,7 +47,7 @@ export const AccountBadges: FC<{ accountId: string }> = ({ accountId }) => {
   account.roles.forEach((role) => {
     badges.push(
       <Badge
-        icon={<RoleSeal />}
+        icon={<RoleBadgeImage url={role.badge_url} />}
         key={role.id}
         label={role.name}
         domain={`(${domain})`}

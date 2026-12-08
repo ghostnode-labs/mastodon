@@ -39,6 +39,7 @@ const AccountRoleFactory = ImmutableRecord<AccountRoleShape>({
   color: '',
   id: '',
   name: '',
+  badge_url: null, // GhostNode fork
 });
 
 // Account

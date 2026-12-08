@@ -21,6 +21,12 @@
     height: 100%;
   }
 
+  &__img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
   &__seal {
     fill: var(--gn-role-color);
   }
@@ -54,9 +60,15 @@
     color-mix(in srgb, var(--gn-role-color) 60%, transparent);
   font-weight: 600;
 
-  > svg {
+  > svg,
+  > .gn-role-mark__img {
     height: 16px;
     opacity: 1;
+  }
+
+  > .gn-role-mark__img {
+    width: 16px;
+    object-fit: contain;
   }
 
   .gn-role-mark__seal {

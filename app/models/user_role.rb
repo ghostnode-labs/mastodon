@@ -7,6 +7,7 @@
 #  id               :bigint(8)        not null, primary key
 #  collection_limit :integer          default(10), not null
 #  color            :string           default(""), not null
+#  ghostnode_badge_shortcode :string
 #  highlighted      :boolean          default(FALSE), not null
 #  name             :string           default(""), not null
 #  permissions      :bigint(8)        default(0), not null
@@ -111,8 +112,10 @@ class UserRole < ApplicationRecord
   validate :validate_position_elevation
   validate :validate_dangerous_permissions
   validate :validate_own_role_edition
+  validate :validate_ghostnode_badge_shortcode # GhostNode fork
 
   before_validation :set_position
+  before_validation :normalize_ghostnode_badge_shortcode # GhostNode fork
 
   scope :assignable, -> { where.not(id: EVERYONE_ROLE_ID).order(position: :asc) }
 
@@ -187,7 +190,28 @@ class UserRole < ApplicationRecord
     permissions & FLAGS[:administrator] == FLAGS[:administrator]
   end
 
+  # GhostNode fork: the local custom emoji used as badge image (nil = default seal)
+  def ghostnode_badge_emoji
+    return if ghostnode_badge_shortcode.blank?
+
+    CustomEmoji.local.enabled.find_by(shortcode: ghostnode_badge_shortcode)
+  end
+
   private
+
+  # GhostNode fork: ":gn_owner:" -> "gn_owner", blank -> nil
+  def normalize_ghostnode_badge_shortcode
+    value = ghostnode_badge_shortcode.to_s.strip.delete_prefix(':').delete_suffix(':')
+    self.ghostnode_badge_shortcode = value.presence
+  end
+
+  def validate_ghostnode_badge_shortcode
+    return if ghostnode_badge_shortcode.blank?
+
+    return if CustomEmoji::SHORTCODE_ONLY_RE.match?(ghostnode_badge_shortcode) && ghostnode_badge_emoji
+
+    errors.add(:ghostnode_badge_shortcode, :unknown_emoji)
+  end
 
   def in_permissions?(privilege)
     raise ArgumentError, "Unknown privilege: #{privilege}" unless FLAGS.key?(privilege)

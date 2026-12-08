@@ -9,6 +9,7 @@ interface RoleLike {
   id: string;
   name: string;
   color: string;
+  badge_url?: string | null;
 }
 
 const MAX_MARKS = 2;
@@ -50,6 +51,23 @@ export const RoleSeal: FC = () => (
   </svg>
 );
 
+/** Custom badge image URL; only http(s) is accepted, anything else falls back to the seal. */
+export function roleBadgeUrl(
+  url: string | null | undefined,
+): string | undefined {
+  return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : undefined;
+}
+
+/** Custom badge image (decorative) or, without one, the GhostNode seal. */
+export const RoleBadgeImage: FC<{ url?: string | null }> = ({ url }) => {
+  const src = roleBadgeUrl(url);
+  return src ? (
+    <img className='gn-role-mark__img' src={src} alt='' draggable={false} />
+  ) : (
+    <RoleSeal />
+  );
+};
+
 /** Inline style that sets the role colour (only valid #rrggbb values, never free CSS). */
 export function roleColorStyle(
   color: string | undefined,
@@ -76,7 +94,7 @@ export const RoleMarks: FC<{
           title={role.name}
           style={roleColorStyle(role.color)}
         >
-          <RoleSeal />
+          <RoleBadgeImage url={role.badge_url} />
         </span>
       ))}
     </span>

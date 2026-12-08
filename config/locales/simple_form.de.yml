@@ -172,6 +172,7 @@ de:
       user_role:
         collection_limit: Begrenzt die Anzahl an Sammlungen, die Profile mit dieser Rolle erstellen können. Solltest du die Anzahl verringern, verlieren Konten, die die maximal Anzahl bereits erreicht haben, zwar keine Sammlungen – aber sie können keine weiteren erstellen.
         color: Farbe, die für diese Rolle im Webinterface verwendet wird, als RGB im Hexadezimalsystem
+        ghostnode_badge_shortcode: Eigenes Emoji als Abzeichen für diese Rolle – leer = farbiges GhostNode-Siegel. Neue Abzeichen unter Verwaltung → Eigene Emojis hochladen.
         highlighted: Moderative/administrative Rolle im öffentlichen Profil anzeigen
         name: Name der Rolle, der auch öffentlich als Badge angezeigt wird, sofern dies unten aktiviert ist
         permissions_as_keys: Konten mit dieser Rolle haben eine Berechtigung für …
@@ -424,6 +425,7 @@ de:
       user_role:
         collection_limit: Höchstzahl an Sammlungen pro Profil
         color: Badge-Farbe
+        ghostnode_badge_shortcode: Abzeichen
         highlighted: Badge im Profil
         name: Name
         permissions_as_keys: Berechtigungen

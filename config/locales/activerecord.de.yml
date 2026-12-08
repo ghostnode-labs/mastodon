@@ -70,6 +70,8 @@ de:
               elevated: kann nicht höher als deine derzeitige Rolle sein
         user_role:
           attributes:
+            ghostnode_badge_shortcode:
+              unknown_emoji: ist kein aktiviertes lokales eigenes Emoji
             permissions_as_keys:
               dangerous: enthält Berechtigungen, die für die Basisrolle nicht sicher sind
               elevated: kann keine Berechtigungen enthalten, die deine aktuelle Rolle nicht besitzt

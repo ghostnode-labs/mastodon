@@ -10,6 +10,8 @@ export interface ApiAccountRoleJSON {
   color: string;
   id: string;
   name: string;
+  // GhostNode fork: static image of the role's custom badge emoji
+  badge_url?: string | null;
 }
 
 type ApiFeaturePolicy =

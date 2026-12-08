@@ -21,6 +21,13 @@
 
   %hr.spacer/
 
+  -# GhostNode fork: custom badge image (local custom emoji)
+  .fields-group
+    = form.input :ghostnode_badge_shortcode,
+                 collection: CustomEmoji.local.enabled.alphabetic.pluck(:shortcode),
+                 include_blank: t('admin.roles.ghostnode_badge_default'),
+                 wrapper: :with_label
+
   .fields-group
     = form.input :highlighted,
                  wrapper: :with_label

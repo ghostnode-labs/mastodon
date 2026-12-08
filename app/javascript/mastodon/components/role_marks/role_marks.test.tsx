@@ -5,7 +5,13 @@ import { accountFactoryState } from '@/testing/factories';
 
 import { RoleMarks } from './index';
 
-const role = (id: string, name: string, color: string) => ({
+const role = (
+  id: string,
+  name: string,
+  color: string,
+  badge_url?: string | null,
+) => ({
+  badge_url,
   id,
   name,
   color,
@@ -47,5 +53,34 @@ describe('RoleMarks', () => {
     const marks = screen.getAllByRole('img');
     expect(marks).toHaveLength(2);
     expect(marks[0]?.getAttribute('style')).toBeNull();
+  });
+
+  it('shows the custom badge image instead of the seal', () => {
+    const account = accountFactoryState({
+      roles: [role('1', 'Owner', '#16a34a', 'https://example.com/owner.png')],
+    });
+    const { container } = render(<RoleMarks account={account} />);
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://example.com/owner.png');
+    expect(img?.getAttribute('alt')).toBe('');
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Owner' })).toBeTruthy();
+  });
+
+  it('ignores non-http badge URLs and falls back to the seal', () => {
+    const account = accountFactoryState({
+      roles: [role('1', 'Owner', '#16a34a', 'javascript:alert(1)')],
+    });
+    const { container } = render(<RoleMarks account={account} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
+  });
+
+  it('uses the seal when no badge URL is set', () => {
+    const account = accountFactoryState({
+      roles: [role('1', 'Owner', '#16a34a', null)],
+    });
+    const { container } = render(<RoleMarks account={account} />);
+    expect(container.querySelector('svg')).not.toBeNull();
   });
 });

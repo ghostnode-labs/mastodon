@@ -179,6 +179,7 @@ en:
       user_role:
         collection_limit: Limits the number of Collections that a single user with this role can create. Please note that when you decrease this number, users who are already at this limit will not lose any Collections. But they will not be able to create additional ones.
         color: Color to be used for the role throughout the UI, as RGB in hex format
+        ghostnode_badge_shortcode: Custom emoji used as the badge for this role – empty = coloured GhostNode seal. Upload new badges under Administration → Custom emojis.
         highlighted: This makes the role publicly visible
         name: Public name of the role, if role is set to be displayed as a badge
         permissions_as_keys: Users with this role will have access to...
@@ -435,6 +436,7 @@ en:
       user_role:
         collection_limit: Maximum number of Collections per user
         color: Badge color
+        ghostnode_badge_shortcode: Badge
         highlighted: Display role as badge on user profiles
         name: Name
         permissions_as_keys: Permissions

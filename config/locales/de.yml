@@ -1020,6 +1020,7 @@ de:
       edit: Rolle „%{name}“ bearbeiten
       everyone: Standard
       everyone_full_description_html: Das ist die <strong>Basis-Rolle</strong>, die für <strong>alle Benutzer*innen</strong> gilt – auch für diejenigen ohne zugewiesene Rolle. Alle anderen Rollen erben Berechtigungen davon.
+      ghostnode_badge_default: Standard-Siegel
       permissions_count:
         one: "%{count} Berechtigung"
         other: "%{count} Berechtigungen"
