@@ -1,3 +1,48 @@
+# GhostNode Mastodon (fork)
+
+> [!IMPORTANT]
+> This repository is the **GhostNode Labs fork** of [Mastodon](https://github.com/mastodon/mastodon). It runs
+> **GhostSocials** on `social.ghostnode-labs.dev`. The original Mastodon README follows below unchanged.
+>
+> **You are on `main` (plain upstream mirror). The running GhostNode code is on branch [`ghostnode`](https://github.com/ghostnode-labs/mastodon/tree/ghostnode).**
+>
+> _Deutsch:_ Das ist der GhostNode-Fork von Mastodon für GhostSocials; der laufende Code liegt im Zweig `ghostnode`. Unten folgt unverändert die originale Mastodon-README.
+
+|                       |                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| **Branch**            | `ghostnode` – official Mastodon release + small GhostNode commits on top                  |
+| **Current base**      | Mastodon **v5.0.4** (security release, merged 2026-12-19; GhostNode patch set unchanged)  |
+| **Licence**           | AGPL-3.0, same as upstream (`LICENSE`); the source link of the running server points here |
+| **Changes in detail** | [`GHOSTNODE.md`](https://github.com/ghostnode-labs/mastodon/blob/ghostnode/GHOSTNODE.md) – every change with its files and tests                    |
+
+### What the fork adds
+
+- **GhostNode look** – built-in theme (dark + light) with the same design tokens as ghostnode-labs.dev, contrast ≥ 4.5:1, text ≥ 12px.
+- **Role marks & badges** – coloured seal next to names for highlighted roles; optional custom-emoji badge per role.
+- **One-click sign-in with GhostID** – "Sign in" goes straight to GhostNode; new accounts get the GhostNode user name. The password form stays at `/auth/sign_in` as emergency access.
+- **Adjustable post length** – admin setting 500–10000 characters, announced to apps.
+- **Backfill of remote posts** – opt-in, rate-limited loading of the latest public posts of a followed/opened remote account.
+- **Source link** – points to this fork (AGPL source offer).
+
+### How updates work
+
+1. A new official Mastodon release (patch/security) is merged into `ghostnode`. The GhostNode patch set must stay
+   line-for-line identical (`git diff vOLD ghostnode` vs. `git diff vNEW <new state>`); otherwise the merge goes to a
+   separate `gn-<version>` branch for review.
+2. The owner signs the new state with a signed tag on her own machine (the GhostNode server only builds signed commits).
+3. On the server: `ghostnode update mastodon` – backup, image build from the signed commit, migrations in two steps, check.
+   Emergency path without the fork: `ghostnode mastodon quelle original` (official images, pinned tag + digest).
+
+A scheduled check looks for new Mastodon security releases every Friday and prepares steps 1–3.
+New **major** versions (e.g. 5 → 6) are never merged automatically.
+
+### Build & run
+
+The image is built on the GhostNode server itself (no external registry): `ghostnode mastodon quelle ghostnode`
+switches to this fork, `ghostnode mastodon quelle original` goes back to the official images, `ghostnode mastodon bauen` only builds.
+
+---
+
 > [!NOTE]
 > Want to learn more about Mastodon?
 > Click below to find out more in a video.
