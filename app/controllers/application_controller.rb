@@ -15,6 +15,7 @@ class ApplicationController < ActionController::Base
   include DatabaseHelper
   include AuthorizedFetchHelper
   include SelfDestructHelper
+  include Ghostnode::Gate # GHOSTNODE: gates of the GhostNode website (before_action :ghostnode_gate!), see docs/upstream-patches.md
 
   helper_method :current_account
   helper_method :current_session

@@ -4,6 +4,8 @@
 # in `config/initializers/content_security_policy.rb`, which sets the
 # `form-action` directive based on them.
 
+require_relative '../../app/lib/ghostnode/oidc_config' # GhostNode fork: loaded before autoloading, like ghostnode_sso
+
 Rails.application.config.middleware.use OmniAuth::Builder do
   # Vanilla omniauth strategies
 end
@@ -110,6 +112,8 @@ Devise.setup do |config|
     oidc_options[:client_options][:end_session_endpoint] = ENV['OIDC_END_SESSION_ENDPOINT'] if ENV['OIDC_END_SESSION_ENDPOINT'] # OPTIONAL
     oidc_options[:security] = {}
     oidc_options[:security][:assume_email_is_verified] = ENV['OIDC_SECURITY_ASSUME_EMAIL_IS_VERIFIED'] == 'true' # OPTIONAL
+    # GHOSTNODE: strict GhostID sign-in (PKCE S256, state, nonce, RS256, exact redirect, only GhostID); see Ghostnode::OidcConfig
+    Ghostnode::OidcConfig.harden!(oidc_options, web_domain: ENV.fetch('WEB_DOMAIN', ENV.fetch('LOCAL_DOMAIN', nil))) if Ghostnode::OidcConfig.strict?
     config.omniauth :openid_connect, oidc_options
   end
 end

@@ -119,3 +119,36 @@ Details and review result: `docs/hardening-r2.md`. Changed upstream files carry 
 | `docs/hardening-r2.md` | 2026-12-20 | (new) R2 review result |
 | `spec/ghostnode/ssrf_guard_spec.rb`, `signature_policy_spec.rb`, `media_hardening_spec.rb` | 2026-12-20 | (new) SSRF, signature/inbox and media/10-images specs |
 | `spec/ghostnode/backfill_account_service_spec.rb`, `ghostnode_sso_spec.rb` | 2026-12-20 | Added specs for the two fixes above |
+## Stage R1b "Gates and website API in Rails" (2026-12-20)
+
+Switch: `GHOSTNODE_GATE=true` (root-script role). Without it the fork behaves like upstream. Own code lives in `app/lib/ghostnode/**`,
+`app/controllers/ghostnode/**`, `app/workers/ghostnode/**`, `config/initializers/ghostnode_gate.rb`.
+
+Modified upstream files (marked `GHOSTNODE` in the code):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/controllers/application_controller.rb` | 2026-12-20 | One line: `include Ghostnode::Gate` (before_action `ghostnode_gate!`: access/write/moderate/admin gate of the website for every signed-in request) |
+| `config/initializers/3_omniauth.rb` | 2026-12-20 | `require_relative` of `Ghostnode::OidcConfig` and one line that hardens the OpenID Connect options (PKCE S256, nonce, state, RS256, exact redirect, only GhostID) when `GHOSTNODE_GATE=true` |
+
+Added files (own code, AGPL-3.0-only):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/lib/ghostnode/site_api.rb` | 2026-12-20 | Signed API client and receiver (HMAC-SHA256, HKDF contexts, nonce, key rotation, fail closed) |
+| `app/lib/ghostnode/gate.rb` | 2026-12-20 | Gate concern and checks (`Ghostnode::Gate.check`, `.adult?`, `.state`), 5-minute write limit |
+| `app/lib/ghostnode/site_events.rb` | 2026-12-20 | Handlers for `user.changed`, `state.changed`, `club.sync`, `ping` (session revocation) |
+| `app/lib/ghostnode/audit.rb` | 2026-12-20 | Builds `audit.write` entries from moderation log entries |
+| `app/lib/ghostnode/audit_hook.rb` | 2026-12-20 | Concern included into `Admin::ActionLog` (no change to the upstream file) |
+| `app/lib/ghostnode/oidc_config.rb` | 2026-12-20 | Strict GhostID sign-in settings |
+| `app/controllers/ghostnode/site_api_controller.rb` | 2026-12-20 | `POST /siteapi` receiver |
+| `app/workers/ghostnode/audit_worker.rb` | 2026-12-20 | Sidekiq job that delivers audit entries (retried, never dropped) |
+| `config/initializers/ghostnode_gate.rb` | 2026-12-20 | Routes `/siteapi` and the GhostID callback (prepended, so `config/routes.rb` stays untouched), audit hook |
+| `spec/fixtures/ghostnode/sozapi_vectors.json` | 2026-12-20 | Test vectors shared with the website (test keys only) |
+| `spec/support/ghostnode_site_helpers.rb` | 2026-12-20 | Fake website for specs (WebMock) |
+| `spec/ghostnode/site_api_spec.rb` | 2026-12-20 | Vectors, client, receiver |
+| `spec/ghostnode/gate_spec.rb` | 2026-12-20 | Gate, fail closed, 5-minute limit, panic |
+| `spec/ghostnode/gate_requests_spec.rb` | 2026-12-20 | Gate in web/API requests |
+| `spec/ghostnode/site_events_spec.rb` | 2026-12-20 | `/siteapi`: session revocation, state, replay |
+| `spec/ghostnode/audit_spec.rb` | 2026-12-20 | Audit entries and worker |
+| `spec/ghostnode/oidc_config_spec.rb` | 2026-12-20 | PKCE/state/nonce/alg against the real strategy |

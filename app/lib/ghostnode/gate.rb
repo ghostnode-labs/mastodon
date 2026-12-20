@@ -1,0 +1,287 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+#
+# GhostNode: the gates (stage R1b). Roles, bans, maintenance, panic and the age gate are decided by the GhostNode website
+# (signed API, see Ghostnode::SiteApi, ghostsozials docs/PLAN.md sections 8 and 9) - never locally. Rules:
+#   * fail closed: no verified "yes" from the website = "no" (moderation, admin, the adult gate, writing without a recent answer);
+#   * reading stays possible while the website is unreachable (public pages and the own timeline);
+#   * writing (posting, following, uploading ...) needs a positive answer that is at most 5 minutes old; if the website has
+#     been unreachable for longer, nobody can write until it answers again;
+#   * caches are short (gate answers: the website's ttl, at most 15 s; state: 5 s) and are cleared by user.changed / state.changed;
+#   * the only place that decides about 18+ content is Ghostnode::Gate.adult? (neutral name, no wording in public UI).
+# Switch: GHOSTNODE_GATE=true (set by the root-script role); without it the fork behaves like upstream.
+module Ghostnode
+  module Gate
+    extend ActiveSupport::Concern
+
+    AREAS = %w(access write moderate admin adult).freeze
+    GATE_TTL_MAX = 15
+    STATE_TTL = 5
+    WRITE_MAX_AGE = 300
+    ADMIN_ONLY_PREFIXES = %w(
+      admin/settings admin/roles admin/webhooks admin/relays admin/email_domain_blocks admin/export_domain_allows
+      admin/export_domain_blocks admin/ip_blocks admin/software_updates admin/site_uploads admin/rules admin/announcements
+      admin/warning_presets admin/terms_of_service admin/fasp admin/instances/tags admin/trends admin/username_blocks
+      admin/ghostnode
+    ).freeze
+    EXEMPT = { 'auth/sessions' => %w(destroy), 'auth/omniauth_callbacks' => :all, 'ghostnode/site_api' => :all }.freeze
+    SUB_RE = /\A[1-9][0-9]{0,9}\z/
+    PROVIDER = 'openid_connect'
+
+    Result = Struct.new(:ok, :reason, :unreachable) do
+      def ok?
+        ok == true
+      end
+    end
+
+    included do
+      before_action :ghostnode_gate!
+    end
+
+    class << self
+      def enabled?
+        ENV['GHOSTNODE_GATE'] == 'true'
+      end
+
+      # GhostID number (OIDC sub) of a local user; nil = no GhostID identity (local password accounts are not allowed)
+      def sub_for(user)
+        return nil if user.nil?
+
+        uid = Identity.find_by(user_id: user.id, provider: PROVIDER)&.uid.to_s
+        SUB_RE.match?(uid) ? uid : nil
+      end
+
+      def adult_sub_for(account)
+        sub_for(account&.user)
+      end
+
+      # THE one check point for 18+ content. Fresh answer (no cache), false on every doubt: panic, 18+ off, no GhostID, site down.
+      def adult?(account)
+        return false unless enabled?
+
+        sub = adult_sub_for(account)
+        return false if sub.nil? || adult_off?
+
+        check(sub, 'adult', cache: false).ok?
+      rescue
+        false
+      end
+
+      def adult_off?
+        s = state
+        s['adult_off'] != false || s['panic'] != false || s['degraded'] == true
+      rescue
+        true
+      end
+
+      # Global state of the website: {'maintenance','panic','adult_off','degraded'}. Unreachable/untrusted => panic + adult off (fail closed).
+      def state
+        cached = read_json(state_key)
+        return cached if cached && fresh?(cached, STATE_TTL)
+
+        answer = SiteApi.call('state.get')
+        state = if answer['ok'] == true
+                  { 'maintenance' => answer['maintenance'] == true, 'panic' => answer['panic'] != false,
+                    'adult_off' => answer['adult_off'] != false, 'degraded' => false, 'at' => now }
+                else
+                  failed_state
+                end
+        note_site_ok! if answer['ok'] == true
+        write_json(state_key, state, 60)
+        state
+      rescue SiteApi::Error
+        failed_state
+      end
+
+      # Gate answer for a GhostID number and area. Never raises; no verified answer => Result(ok: false, unreachable: true).
+      def check(sub, area, cache: true)
+        area = area.to_s
+        return Result.new(false, 'bad_request', false) unless SUB_RE.match?(sub.to_s) && AREAS.include?(area)
+
+        key = gate_key(sub, area)
+        if cache
+          cached = read_json(key)
+          return Result.new(cached['ok'] == true, cached['reason'].to_s, false) if cached && fresh?(cached, cached['ttl'].to_i)
+        end
+
+        answer = SiteApi.call('gate.check', { 'sub' => sub.to_s, 'area' => area })
+        ok = answer['ok'] == true
+        reason = ok ? '' : answer['reason'].to_s.gsub(/[^a-z_]/, '')[0, 32]
+        ttl = cache ? answer['ttl'].to_i.clamp(0, GATE_TTL_MAX) : 0
+        note_site_ok!
+        write_json(key, { 'ok' => ok, 'reason' => reason, 'at' => now, 'ttl' => ttl }, 60) if ttl.positive?
+        write_json(last_good_key(sub), { 'at' => now }, WRITE_MAX_AGE + 60) if ok && area == 'write'
+        Result.new(ok, reason, false)
+      rescue SiteApi::Error => e
+        Rails.logger.warn("ghostnode gate #{area}: #{e.class}")
+        if area == 'write' && stale_write_ok?(sub)
+          Result.new(true, 'stale', false)
+        else
+          Result.new(false, 'unreachable', true)
+        end
+      rescue
+        Result.new(false, 'unreachable', true)
+      end
+
+      # Writing is allowed on an answer that is at most 5 minutes old, and only while the website itself answered within 5 minutes.
+      def stale_write_ok?(sub)
+        good = read_json(last_good_key(sub))
+        good.present? && fresh?(good, WRITE_MAX_AGE) && site_ok_at.positive? && now - site_ok_at <= WRITE_MAX_AGE
+      end
+
+      # Account data of the website (for later stages), cached 30 s; nil if not available.
+      def user_state(sub)
+        return nil unless SUB_RE.match?(sub.to_s)
+
+        key = "ghostnode:user:#{epochs(sub).join(':')}:#{sub}"
+        cached = read_json(key)
+        return cached if cached && fresh?(cached, 30)
+
+        answer = SiteApi.call('user.get', { 'sub' => sub.to_s })
+        return nil unless answer['ok'] == true
+
+        note_site_ok!
+        data = answer.slice('found', 'active', 'banned', 'deleted', 'username', 'display', 'locale', 'roles', 'perms', 'level', 'twofa_ok').merge('at' => now)
+        write_json(key, data, 120)
+        data
+      rescue SiteApi::Error
+        nil
+      end
+
+      # user.changed: forget everything cached for this account
+      def invalidate_user(sub)
+        with_redis { |r| r.incr("ghostnode:epoch:#{sub}") }
+      rescue
+        nil
+      end
+
+      # state.changed: forget all cached gate answers and the state
+      def invalidate_all
+        with_redis do |r|
+          r.incr('ghostnode:epoch')
+          r.del(state_key)
+        end
+      rescue
+        nil
+      end
+
+      def site_ok_at
+        with_redis { |r| r.get('ghostnode:site_ok_at').to_i }
+      rescue
+        0
+      end
+
+      def note_site_ok!
+        with_redis { |r| r.set('ghostnode:site_ok_at', now.to_s, ex: 86_400) }
+      rescue
+        nil
+      end
+
+      # Which area a request needs: admin/moderation controllers, writing or reading.
+      def area_for(controller_path, http_method)
+        if controller_path.start_with?('admin/', 'api/v1/admin/', 'api/v2/admin/')
+          path = controller_path.delete_prefix('api/v1/').delete_prefix('api/v2/')
+          return ADMIN_ONLY_PREFIXES.any? { |p| path == p || path.start_with?("#{p}/") } ? 'admin' : 'moderate'
+        end
+        %w(GET HEAD OPTIONS).include?(http_method.to_s.upcase) ? 'access' : 'write'
+      end
+
+      def exempt?(controller_path, action)
+        rule = EXEMPT[controller_path]
+        rule == :all || (rule.is_a?(Array) && rule.include?(action.to_s))
+      end
+
+      def now
+        Time.now.to_i
+      end
+
+      private
+
+      def failed_state
+        { 'maintenance' => false, 'panic' => true, 'adult_off' => true, 'degraded' => true, 'at' => now }
+      end
+
+      def fresh?(entry, ttl)
+        entry['at'].is_a?(Integer) && ttl.positive? && (now - entry['at']).between?(0, ttl)
+      end
+
+      def epochs(sub = nil)
+        with_redis { |r| [r.get('ghostnode:epoch').to_i, sub ? r.get("ghostnode:epoch:#{sub}").to_i : 0] }
+      rescue
+        [now, now] # Redis unreadable: a key that never matches => no cache
+      end
+
+      def gate_key(sub, area)
+        "ghostnode:gate:#{epochs(sub).join(':')}:#{sub}:#{area}"
+      end
+
+      def last_good_key(sub)
+        "ghostnode:gate_ok:#{epochs(sub).join(':')}:#{sub}"
+      end
+
+      def state_key
+        "ghostnode:state:#{epochs.first}"
+      end
+
+      def read_json(key)
+        raw = with_redis { |r| r.get(key) }
+        raw ? JSON.parse(raw) : nil
+      rescue
+        nil
+      end
+
+      def write_json(key, value, seconds)
+        with_redis { |r| r.set(key, JSON.generate(value), ex: seconds) }
+      rescue
+        nil
+      end
+
+      def with_redis(&block)
+        RedisConnection.with(&block)
+      end
+    end
+
+    private
+
+    # before_action of ApplicationController (and so of every web and API controller)
+    def ghostnode_gate!
+      return unless Ghostnode::Gate.enabled?
+      return if Ghostnode::Gate.exempt?(controller_path, action_name)
+
+      user = current_user
+      return if user.nil? # anonymous: public reading stays possible
+
+      sub = Ghostnode::Gate.sub_for(user)
+      return ghostnode_gate_deny!(403, 'no_identity') if sub.nil?
+
+      area = Ghostnode::Gate.area_for(controller_path, request.request_method)
+      result = if area == 'moderate'
+                 first = Ghostnode::Gate.check(sub, 'moderate')
+                 first.ok? ? first : Ghostnode::Gate.check(sub, 'admin')
+               else
+                 Ghostnode::Gate.check(sub, area)
+               end
+      return if result.ok?
+      return if result.unreachable && area == 'access' # reading continues while the website is down
+
+      if result.unreachable
+        response.set_header('Retry-After', '30')
+        return ghostnode_gate_deny!(503, 'unavailable')
+      end
+
+      Ghostnode::SiteEvents.revoke_sessions(user) if %w(banned inactive no_access age unknown).include?(result.reason)
+      ghostnode_gate_deny!(403, result.reason)
+    end
+
+    def ghostnode_gate_deny!(status, reason)
+      text = status == 503 ? 'Vorübergehend nicht verfügbar.' : 'Zugriff nicht erlaubt.'
+      if request.format.json? || controller_path.start_with?('api/') || request.xhr?
+        render json: { error: text, ghostnode: reason }, status: status
+      else
+        render plain: text, status: status
+      end
+    end
+  end
+end
