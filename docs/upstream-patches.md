@@ -106,7 +106,7 @@ Details and review result: `docs/hardening-r2.md`. Changed upstream files carry 
 | `app/javascript/mastodon/actions/compose.js` | 2026-12-20 | Fallback for `max_media_attachments` 4 -> 10 |
 | `app/javascript/mastodon/features/compose/components/footer.tsx` | 2026-12-20 | Fallback for `max_media_attachments` 4 -> 10 |
 | `app/javascript/mastodon/components/media_gallery.jsx` | 2026-12-20 | Gallery layout for 5-10 images (two columns, rows as needed) until R3 |
-| `config/locales/en.yml`, `config/locales/de.yml`, `fr.yml`, `ja.yml`, `en-GB.yml` | 2026-12-20 | Error text "more than 10 files" |
+| `config/locales/en.yml`, `config/locales/de.yml`, `config/locales/fr.yml`, `config/locales/ja.yml`, `config/locales/en-GB.yml` | 2026-12-20 | Error text "more than 10 files" |
 | `config/initializers/rack_attack.rb` | 2026-12-20 | Media upload throttle 30 -> 100 per 30 min (10 images per post) |
 | `lib/mastodon/middleware/public_file_server.rb` | 2026-12-20 | `sandbox` added to the CSP of `/system` files (plan 5a.5) |
 | `spec/requests/public_files_spec.rb` | 2026-12-20 | Spec follows the CSP change |
