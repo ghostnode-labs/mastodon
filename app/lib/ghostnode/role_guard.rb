@@ -9,7 +9,7 @@
 #     command line are all covered);
 #   * UserRole: the five managed roles cannot be created, changed or deleted by hand;
 #   * Admin::RolesController / Admin::Users::RolesController: friendly hint instead of the edit pages.
-# Accounts without a GhostID identity (the emergency accounts of the owner) and installations with the gate off are not affected.
+# Accounts without a GhostID identity, the emergency accounts of the owner and installations with the gate off are not affected.
 module Ghostnode
   module RoleGuard
     module UserModel
@@ -41,7 +41,8 @@ module Ghostnode
       def ghostnode_role_is_managed
         return unless Ghostnode::Gate.enabled?
 
-        errors.add(:base, I18n.t('ghostnode.roles.managed_hint')) if new_record? ? Ghostnode::Roles.managed_name?(name) : (Ghostnode::Roles.managed_name?(name_was) && changed?)
+        managed = Ghostnode::Roles.managed_name?(name) || (!new_record? && Ghostnode::Roles.managed_name?(name_was))
+        errors.add(:base, I18n.t('ghostnode.roles.managed_hint')) if managed && (new_record? || changed?) # also no renaming another role to a managed name
       end
 
       def ghostnode_keep_managed_role

@@ -53,9 +53,12 @@ module Ghostnode
       Thread.current[SYNC_KEY] = previous
     end
 
-    # GhostID accounts only: their role is decided by the website
+    # GhostID accounts only: their role is decided by the website. The emergency accounts (GHOSTNODE_EMERGENCY_USER_IDS, root only)
+    # keep their local role even when they are linked to GhostID - otherwise one wrong answer of the website would take away the
+    # very role the emergency access needs while the website is down (owner rule: never locked out). The gate still asks the
+    # website for them whenever it answers.
     def site_managed?(user)
-      Ghostnode::Gate.enabled? && !user.nil? && !Ghostnode::Gate.sub_for(user).nil?
+      Ghostnode::Gate.enabled? && !user.nil? && !Ghostnode::Gate.emergency_user?(user) && !Ghostnode::Gate.sub_for(user).nil?
     end
 
     # Which managed role (key of MANAGED) the website's account data grants; nil = none.
@@ -105,8 +108,9 @@ module Ghostnode
     # Brings the local role of a GhostID account in line with the website. state = user.get data (nil: ask, cached 30 s);
     # fresh: true asks again. Returns :unchanged, :changed, :no_identity or :unreachable.
     def sync(user, state: nil, fresh: false)
+      return :no_identity unless site_managed?(user)
+
       sub = Ghostnode::Gate.sub_for(user)
-      return :no_identity if !Ghostnode::Gate.enabled? || sub.nil?
 
       state ||= Ghostnode::Gate.user_state(sub, cache: !fresh)
       return :unreachable if state.nil?

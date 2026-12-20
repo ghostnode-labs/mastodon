@@ -125,6 +125,19 @@ RSpec.describe Ghostnode::Roles, :ghostnode do
       expect(local.reload.role).to eq owner
     end
 
+    it 'leaves an emergency account alone even when it is linked to GhostID (the role the emergency access needs stays)' do
+      owner = Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator])
+      emergency = ghostnode_user(sub: '77')
+      emergency.update!(otp_required_for_login: true, otp_secret: User.generate_otp_secret)
+      give_role(emergency, owner)
+      stub_open_site(user: { 'twofa_ok' => false }) # a wrong answer of the website
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: emergency.id.to_s) do
+        expect(described_class.sync(emergency, fresh: true)).to eq :no_identity
+        expect(emergency.reload.update(role: Fabricate(:user_role, name: 'Helper4'))).to be true
+      end
+      expect(emergency.reload.role.name).to eq 'Helper4'
+    end
+
     it 'does nothing when the gate is off' do
       ClimateControl.modify(GHOSTNODE_GATE: 'false') do
         expect(described_class.sync(user, fresh: true)).to eq :no_identity
@@ -154,6 +167,7 @@ RSpec.describe Ghostnode::Roles, :ghostnode do
 
     it 'does not let a managed role be created, changed or deleted by hand' do
       expect(UserRole.new(name: 'GhostNode Admin', permissions: UserRole::FLAGS[:administrator])).to_not be_valid
+      expect(Fabricate(:user_role, name: 'Other').update(name: 'GhostNode Besitzerin')).to be false
       role = described_class.role_for('moderation')
       expect(role.update(permissions: UserRole::Flags::ALL)).to be false
       expect(role.reload.permissions).to eq described_class.permissions_for('moderation')
