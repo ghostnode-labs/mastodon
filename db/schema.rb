@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -702,6 +702,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
     t.datetime "viewed_at"
     t.integer "year", null: false
     t.index ["account_id", "year"], name: "index_generated_annual_reports_on_account_id_and_year", unique: true
+  end
+
+  create_table "ghostnode_adult_domains", force: :cascade do |t|
+    t.string "domain", default: "", null: false
+    t.bigint "created_by_account_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["domain"], name: "index_ghostnode_adult_domains_on_domain", unique: true
+  end
+
+  create_table "ghostnode_site_suspensions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_ghostnode_site_suspensions_on_account_id", unique: true
   end
 
   create_table "global_follow_recommendations", primary_key: "account_id", force: :cascade do |t|

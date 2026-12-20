@@ -64,6 +64,7 @@ class Report < ApplicationRecord
     spam: 1_000,
     legal: 1_500,
     violation: 2_000,
+    ghostnode_unmarked_sensitive: 9_000, # GHOSTNODE: hook only, see Ghostnode::ReportCategory and docs/upstream-patches.md
   }
 
   before_validation :set_uri, on: :create

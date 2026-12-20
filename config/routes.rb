@@ -21,7 +21,7 @@ Rails.application.routes.draw do
 
   get 'health', to: 'health#show'
 
-  authenticate :user, ->(user) { user.role&.can?(:view_devops) } do
+  authenticate :user, ->(user) { Ghostnode::Gate.devops_allowed?(user) } do # GHOSTNODE: website decides (fail closed), see docs/upstream-patches.md
     mount Sidekiq::Web, at: 'sidekiq', as: :sidekiq
     mount PgHero::Engine, at: 'pghero', as: :pghero
   end

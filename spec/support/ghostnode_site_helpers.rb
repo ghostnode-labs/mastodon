@@ -50,17 +50,24 @@ module GhostnodeSiteHelpers
   end
 
   # standard site: everybody may do everything, state calm
-  def stub_open_site(gates: {})
+  def stub_open_site(gates: {}, user: {}, perms: nil)
     stub_site do |act, body|
       case act
       when 'gate.check'
         (gates[body['area'].to_sym] || { 'ok' => true, 'reason' => '', 'ttl' => 15 }).then { |g| g.is_a?(Proc) ? g.call(body) : g }
       when 'state.get' then { 'ok' => true, 'maintenance' => false, 'panic' => false, 'adult_off' => false, 'version' => 1 }
-      when 'user.get' then { 'ok' => true, 'found' => true, 'active' => true, 'banned' => false, 'deleted' => false, 'username' => 'u', 'roles' => [], 'perms' => [], 'twofa_ok' => true }
+      when 'user.get' then { 'ok' => true, 'found' => true, 'active' => true, 'banned' => false, 'deleted' => false, 'username' => 'u', 'roles' => [], 'perms' => [], 'twofa_ok' => true }.merge(user)
+      when 'perm.check' then { 'ok' => perms.nil? || Array(perms).include?(body['perm']) }
       when 'audit.write' then { 'ok' => true, 'id' => 1 }
       else { 'ok' => false, 'error' => 'unknown_act' }
       end
     end
+  end
+
+  # a role set by the test itself (people cannot do it for GhostID accounts, see Ghostnode::RoleGuard)
+  def give_role(user, role)
+    Ghostnode::Roles.syncing { user.update!(role: role) }
+    user
   end
 
   def ghostnode_user(sub: '42')

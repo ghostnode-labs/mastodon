@@ -12,6 +12,11 @@ require_relative '../../app/lib/ghostnode/oidc_config'
 Rails.application.routes.prepend do
   post '/siteapi', to: 'ghostnode/site_api#create', as: :ghostnode_site_api, format: false
 
+  # separate server list (stage R5a): the page is only rendered behind the gate (404 otherwise), adding by host needs federation.moderate
+  get '/admin/server_stages', to: 'ghostnode/server_stages#index', as: :ghostnode_server_stages, format: false
+  post '/admin/server_stages', to: 'ghostnode/server_stages#create', format: false
+  delete '/admin/server_stages/:id', to: 'ghostnode/server_stages#destroy', as: :ghostnode_server_stage, format: false
+
   # GhostID sign-in callback at the address registered on the website (OmniAuth callback_path is set in Ghostnode::OidcConfig)
   if ENV['GHOSTNODE_GATE'] == 'true'
     devise_scope :user do
@@ -22,12 +27,24 @@ end
 
 Rails.application.config.to_prepare do
   Admin::ActionLog.include(Ghostnode::AuditHook)
+
+  # stage R5a: rights from the website (role guards), separate server list (acts like a suspension), report category hook
+  User.include(Ghostnode::RoleGuard::UserModel)
+  UserRole.include(Ghostnode::RoleGuard::RoleModel)
+  Admin::RolesController.include(Ghostnode::RoleGuard::RolesController)
+  Admin::Users::RolesController.include(Ghostnode::RoleGuard::UserRolesController)
+  Report.include(Ghostnode::ReportCategory)
+  DomainBlock.singleton_class.prepend(Ghostnode::DomainRule) unless DomainBlock.singleton_class.ancestors.include?(Ghostnode::DomainRule)
 end
 
 # Mark every new web session with how it was created ('oidc' = GhostID sign-in, 'local' = password form). Ghostnode::Gate refuses
 # local sessions except for the emergency accounts. Stored in the Rails session (encrypted and signed cookie), cleared on sign-out.
-Warden::Manager.after_set_user except: :fetch do |_user, warden, opts|
+Warden::Manager.after_set_user except: :fetch do |user, warden, opts|
   next unless opts[:scope] == :user
 
-  warden.raw_session[Ghostnode::Gate::LOGIN_KEY] = Ghostnode::Gate.login_method_for(warden.env)
+  method = Ghostnode::Gate.login_method_for(warden.env)
+  warden.raw_session[Ghostnode::Gate::LOGIN_KEY] = method
+
+  # stage R5a: the role of a GhostID account is set from the website's rights at every GhostID sign-in (fresh answer)
+  Ghostnode::Roles.sync(user, fresh: true) if method == 'oidc'
 end

@@ -63,6 +63,9 @@ SimpleNavigation::Configuration.run do |navigation|
         current_user.can?(:manage_federation)
       }
       s.item :moderation_subscriptions, safe_join([material_symbol('cloud_download'), t('admin.moderation_subscriptions.title')]), admin_moderation_suggestions_path, highlights_on: %r{/admin/moderation_subscriptions|/admin/moderation_suggestions}, if: -> { Mastodon::Feature.moderation_subscriptions_enabled? && current_user.can?(:manage_federation) }
+      s.item :server_stages, safe_join([material_symbol('cloud'), t('ghostnode.server_stages.title')]), ghostnode_server_stages_path, highlights_on: %r{/admin/server_stages}, if: lambda {
+        respond_to?(:ghostnode_adult_viewer?) && current_user.can?(:manage_federation) && ghostnode_adult_viewer?
+      } # GHOSTNODE: only behind the gate
       s.item :email_domain_blocks, safe_join([material_symbol('mail'), t('admin.email_domain_blocks.title')]), admin_email_domain_blocks_path, highlights_on: %r{/admin/email_domain_blocks}, if: -> { current_user.can?(:manage_blocks) }
       s.item :username_blocks, safe_join([material_symbol('supervised_user_circle_off'), t('admin.username_blocks.title')]), admin_username_blocks_path, highlights_on: %r{/admin/username_blocks}, if: -> { current_user.can?(:manage_blocks) }
       s.item :ip_blocks, safe_join([material_symbol('hide_source'), t('admin.ip_blocks.title')]), admin_ip_blocks_path, highlights_on: %r{/admin/ip_blocks}, if: -> { current_user.can?(:manage_blocks) }

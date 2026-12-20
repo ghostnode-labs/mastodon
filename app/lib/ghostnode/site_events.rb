@@ -11,6 +11,8 @@ module Ghostnode
 
     # fields after which the sessions of the account end at once (ban, deactivation, deletion, 2FA loss, "sessions ended")
     REVOKE_FIELDS = %w(active ban deleted 2fa sessions).freeze
+    # fields after which role and account state are looked at again (Ghostnode::AccountStateWorker, retried while the website is silent)
+    STATE_FIELDS = %w(active ban deleted 2fa perms roles).freeze
 
     module_function
 
@@ -36,6 +38,7 @@ module Ghostnode
         revoke_sessions(identity.user) if identity&.user
       end
       Ghostnode::Gate.user_state(sub) # refresh the cached account data (best effort)
+      Ghostnode::AccountStateWorker.perform_async(sub) if STATE_FIELDS.include?(field) && Identity.exists?(provider: Ghostnode::Gate::PROVIDER, uid: sub)
       {}
     end
 

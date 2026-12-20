@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+---
+en:
+  ghostnode:
+    roles:
+      managed_hint: Rights come from the GhostNode centre.
+    server_stages:
+      add: Add
+      added: Added
+      confirm_remove: Really take this server off the list?
+      description: Servers on this list behave like suspended servers in the general area.
+      domain: Server
+      empty: The list is empty.
+      invalid: The server name is not valid.
+      remove: Remove
+      removed: Removed.
+      saved: Saved.
+      title: Server stages
