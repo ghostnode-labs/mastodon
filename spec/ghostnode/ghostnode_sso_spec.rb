@@ -71,6 +71,12 @@ RSpec.describe GhostnodeSso do
       expect(user.account.username).to eq '42'
     end
 
+    it 'never gives a person a club_ name (reserved for the club service accounts of stage R7)' do
+      expect(User.find_for_omniauth(auth_for(uid: '44', nickname: 'club_night_owls')).account.username).to eq '44'
+      expect(User.find_for_omniauth(auth_for(uid: '45', nickname: 'Club')).account.username).to eq '45'
+      expect(User.find_for_omniauth(auth_for(uid: '46', nickname: 'clubber')).account.username).to eq 'clubber'
+    end
+
     it 'falls back to the subject id for a blocked user name' do
       Fabricate(:username_block, username: 'ghostblock', exact: true, allow_with_approval: false)
       user = User.find_for_omniauth(auth_for(uid: '43', nickname: 'ghostblock'))

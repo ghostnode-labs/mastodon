@@ -5,6 +5,7 @@ module User::Omniauthable
 
   TEMP_EMAIL_PREFIX = 'change@me'
   TEMP_EMAIL_REGEX  = /\A#{TEMP_EMAIL_PREFIX}/
+  GHOSTNODE_RESERVED_USERNAME = /\Aclub(?:_|\z)/i # GhostNode (R7): club service accounts, see ghostnode_username
 
   included do
     devise :omniauthable
@@ -105,10 +106,11 @@ module User::Omniauthable
     end
 
     # GhostNode: prefer the GhostNode user name; fall back to the subject id when the name is
-    # empty after cleaning or blocked by the admin's username rules.
+    # empty after cleaning or blocked by the admin's username rules. "club" and "club_*" are reserved
+    # for the club service accounts of stage R7 (Ghostnode::Clubs) - no person can squat or imitate them.
     def ghostnode_username(auth)
       candidate = ensure_valid_username(GhostnodeSso.username_source(auth))
-      return ensure_valid_username(auth.uid.to_s) if candidate.blank? || UsernameBlock.matches?(candidate, allow_with_approval: false)
+      return ensure_valid_username(auth.uid.to_s) if candidate.blank? || GHOSTNODE_RESERVED_USERNAME.match?(candidate) || UsernameBlock.matches?(candidate, allow_with_approval: false)
 
       candidate
     end

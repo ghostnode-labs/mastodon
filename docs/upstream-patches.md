@@ -148,6 +148,7 @@ Modified upstream files:
 | --- | --- | --- |
 | `config/sidekiq.yml` | 2026-12-21 | One scheduler entry `ghostnode_club_reconcile` (every 30 minutes): safety net for missed `club.sync` messages |
 | `db/schema.rb` | 2026-12-21 | Tables `ghost_club_accounts`, `ghost_club_events` (additive migration below) |
+| `app/models/concerns/user/omniauthable.rb` | 2026-12-21 | (GhostNode block from 2026-12-07) GhostID names `club` / `club_*` fall back to the subject id: reserved for the club service accounts (no squatting or imitation) |
 
 Added files (own code, AGPL-3.0-only):
 
