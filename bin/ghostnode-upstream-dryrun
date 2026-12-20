@@ -80,6 +80,7 @@ Dir.mktmpdir('gn-upstream-dryrun-') do |tmp|
   git(fx, 'commit', '-q', '-m', 'fixture: release 5.0.6 (conflicts with the GhostNode patch)')
   git(fx, 'tag', 'v5.0.6')
   git(fx, 'checkout', '-q', '-b', 'minor', "#{base_sha}~3")
+  git(fx, 'checkout', '-q', base_sha, '--', '.') # the base's fixes reach main as forward ports (same content, other commits)
   File.write(File.join(fx, 'app/lib/fixture_minor_upstream_file.rb'), "# frozen_string_literal: true\n\nmodule FixtureMinor; end\n")
   git(fx, 'add', '-A')
   git(fx, 'commit', '-q', '-m', 'fixture: release 5.1.0 (from main, does not contain the base)')
