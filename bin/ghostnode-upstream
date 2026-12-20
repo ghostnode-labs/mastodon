@@ -8,8 +8,10 @@
 # Used by .github/workflows/ghostnode-upstream.yml and by the lead (docs/upstream-runbook.md).
 #
 #   bin/ghostnode-upstream latest [--remote URL] [--tag vX.Y.Z]
-#       Prints the newest STABLE upstream tag (vX.Y.Z, no -rc/-beta) that is newer than docs/upstream-base.txt,
-#       or nothing. --tag checks one given tag instead (it must be newer, too). Reads the remote only (git ls-remote).
+#       Prints the next STABLE upstream tag (vX.Y.Z, no -rc/-beta) newer than docs/upstream-base.txt, or nothing:
+#       the newest patch release of the base's series (X.Y) first - security fixes come as patch releases and must not
+#       wait behind a bigger minor upgrade -, otherwise the newest release overall. --tag checks one given tag instead
+#       (it must be newer, too). Reads the remote only (git ls-remote).
 #   bin/ghostnode-upstream merge vX.Y.Z [--remote URL] [--report FILE] [--take-workflows] [--date YYYY-MM-DD]
 #       Fetches the tag and merges it into the CURRENT branch (clean work tree needed). Exit codes:
 #         0   clean merge, merge commit made, bookkeeping done (base file, manifest, docs)
@@ -38,6 +40,10 @@ def git(*args, ok: [0])
   raise "git #{args.join(' ')} failed (#{status.exitstatus}): #{err.strip}" unless ok.include?(status.exitstatus)
 
   [out, status.exitstatus]
+end
+
+def ancestor?(a, b)
+  git('merge-base', '--is-ancestor', a, b, ok: [0, 1])[1].zero?
 end
 
 def semver(tag)
@@ -71,8 +77,10 @@ def cmd_latest(args)
     puts wanted if (semver(wanted) <=> semver(base_tag)) == 1 && remote_tags(remote).include?(wanted)
     return 0
   end
-  newest = remote_tags(remote).max_by { |t| semver(t) }
-  puts newest if newest && (semver(newest) <=> semver(base_tag)) == 1
+  newer = remote_tags(remote).select { |t| (semver(t) <=> semver(base_tag)) == 1 }
+  same_series = newer.select { |t| semver(t)[0, 2] == semver(base_tag)[0, 2] }
+  pick = (same_series.empty? ? newer : same_series).max_by { |t| semver(t) }
+  puts pick if pick
   0
 end
 
@@ -187,8 +195,14 @@ def cmd_merge(args)
   ref = "refs/ghostnode-upstream/#{tag}"
   git('fetch', '--no-tags', '--quiet', remote, "+refs/tags/#{tag}:#{ref}")
   sha = git('rev-parse', "#{ref}^{commit}")[0].strip
-  git('merge-base', '--is-ancestor', old_sha, sha)
-  git('merge-base', '--is-ancestor', old_sha, 'HEAD')
+  raise "base #{old_tag} (#{old_sha}) is not part of the current branch" unless ancestor?(old_sha, 'HEAD')
+  if semver(tag)[0, 2] == semver(old_tag)[0, 2]
+    # patch release: continues the stable branch of the base
+    raise "#{tag} does not contain the base #{old_tag}" unless ancestor?(old_sha, sha)
+  else
+    # minor/major release: upstream tags it on main, the base's stable branch forked off earlier, so only shared history is required
+    git('merge-base', 'HEAD', sha)
+  end
 
   _, code = git(*BOT, 'merge', '--no-ff', '--no-commit', '--quiet', ref, ok: [0, 1])
   if code == 1

@@ -15,6 +15,8 @@
 #   A  latest ignores rc/beta tags; merge of v5.0.5 succeeds, bookkeeping and provenance check are green
 #   B  merging v5.0.6 on the original base stops with exit 10 and one commit that lists the conflicting path
 #   C  a tag that is not newer than the base yields nothing; an unstable tag is refused
+#   D  a minor release v5.1.0 tagged on a branch that does NOT contain the base (like upstream main vs. stable-X.Y):
+#      `latest` still prefers the patch release of the base series; merging v5.1.0 itself works
 # Exit code 0 only if every check passes. Own implementation.
 
 require 'fileutils'
@@ -77,7 +79,12 @@ Dir.mktmpdir('gn-upstream-dryrun-') do |tmp|
   git(fx, 'add', '-A')
   git(fx, 'commit', '-q', '-m', 'fixture: release 5.0.6 (conflicts with the GhostNode patch)')
   git(fx, 'tag', 'v5.0.6')
-  git(fx, 'push', '-q', bare, 'v5.0.5', 'v5.1.0-rc1', 'v5.0.5-beta1', 'v5.0.5.1', 'v5.0.6')
+  git(fx, 'checkout', '-q', '-b', 'minor', "#{base_sha}~3")
+  File.write(File.join(fx, 'app/lib/fixture_minor_upstream_file.rb'), "# frozen_string_literal: true\n\nmodule FixtureMinor; end\n")
+  git(fx, 'add', '-A')
+  git(fx, 'commit', '-q', '-m', 'fixture: release 5.1.0 (from main, does not contain the base)')
+  git(fx, 'tag', 'v5.1.0')
+  git(fx, 'push', '-q', bare, 'v5.0.5', 'v5.1.0-rc1', 'v5.0.5-beta1', 'v5.0.5.1', 'v5.0.6', 'v5.1.0')
 
   clone = lambda do |name|
     dir = File.join(tmp, name)
@@ -90,8 +97,8 @@ Dir.mktmpdir('gn-upstream-dryrun-') do |tmp|
   puts '== A: clean merge of v5.0.5 =='
   a = clone.call('a')
   out, = tool.call(a, 'latest', '--remote', bare)
-  # rc, beta and 4-part tags are ignored; the newest stable tag of the fixture is v5.0.6 (used by scenario B)
-  check('latest = v5.0.6 (rc/beta/4-part tags ignored)', out.strip == 'v5.0.6', out)
+  # rc, beta and 4-part tags are ignored; v5.0.6 (patch of the base series, used by scenario B) wins over v5.1.0
+  check('latest = v5.0.6 (rc/beta/4-part tags ignored, base series before v5.1.0)', out.strip == 'v5.0.6', out)
   out, = tool.call(a, 'latest', '--remote', bare, '--tag', 'v5.0.5')
   check('latest --tag v5.0.5', out.strip == 'v5.0.5', out)
   report = File.join(tmp, 'a-report.txt')
@@ -141,6 +148,16 @@ Dir.mktmpdir('gn-upstream-dryrun-') do |tmp|
   check('rc tag refused', code == 1, code)
   _, code = tool.call(c, 'merge', base_tag, '--remote', bare, ok: [0, 1, 10])
   check('merge of the base tag refused', code == 1, code)
+
+  puts '== D: minor release that does not contain the base =='
+  d = clone.call('d')
+  out, = tool.call(d, 'latest', '--remote', bare, '--tag', 'v5.1.0')
+  check('latest --tag v5.1.0', out.strip == 'v5.1.0', out)
+  out, code = tool.call(d, 'merge', 'v5.1.0', '--remote', bare, '--date', '2099-01-03', ok: [0, 10, 1])
+  check('merge of v5.1.0 exit 0', code.zero?, [code, out].inspect)
+  check('base file = v5.1.0', File.read(File.join(d, 'docs/upstream-base.txt')).include?('v5.1.0 '))
+  out, c = run('ruby', 'bin/ghostnode-provenance', '--verify-manifest', dir: d, ok: [0, 1])
+  check('provenance check green after the minor merge', c.zero?, out.lines.first(5).join)
 
   if KEEP
     puts "kept: #{tmp}"
