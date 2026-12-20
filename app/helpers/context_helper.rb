@@ -73,6 +73,10 @@ module ContextHelper
     actor_featured_collections: {
       'featuredCollections' => { '@id' => 'https://w3id.org/fep/7aa9#featuredCollections', '@type' => '@id' },
     },
+    # GHOSTNODE fork (R4): address of the album list of a profile
+    ghost_albums: {
+      'ghostAlbums' => { '@id' => 'https://ghostnode-labs.dev/ns#albums', '@type' => '@id' },
+    },
   }.freeze
 
   def full_context

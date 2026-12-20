@@ -382,3 +382,58 @@ Upstream specs that check Mastodon texts or the annual report were adapted to th
 | `app/javascript/mastodon/features/ui/components/columns_area/styles.module.scss` | 2026-12-20 | R3: grid track of the rail |
 | `app/javascript/ghostnode/components/aside.tsx` | 2026-12-20 | R3: show button inside the rail |
 | `app/javascript/styles/ghostnode/_aside.scss` | 2026-12-20 | R3: rail and button styles (44 px hit area, visible focus) |
+## Stage R4 "Photo features" (2026-12-20)
+
+Profile grid (media tab, from R3), albums (own tables `ghost_albums`, `ghost_album_items`, web UI, ActivityPub collections), Discover grid,
+images per post from configuration (`GHOSTNODE_MAX_MEDIA_ATTACHMENTS`, at most 10), alt text reminder. Idea source: Pixelfed v0.15.2 (AGPL-3.0-only,
+read only, no code copied; see `docs/third-party.json`). Metadata (EXIF/GPS) stripping is upstream behaviour (`Paperclip::VipsLazyThumbnail`), proved by
+`spec/ghostnode/media_hardening_spec.rb` (model) and `spec/ghostnode/photo_upload_spec.rb` (upload path `/api/v2/media`).
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/models/status.rb` | 2026-12-20 | R4: `MEDIA_ATTACHMENTS_LIMIT` comes from `Ghostnode::Photos.max_media_attachments` (env, 1..10, default 10) |
+| `config/routes.rb` | 2026-12-20 | R4: ActivityPub routes `.../albums` (index, show) in the account resources; web route `/@:username/albums` |
+| `config/routes/api.rb` | 2026-12-20 | R4: REST routes `ghost_albums`, `accounts/:id/ghost_albums`, `ghost_photos` |
+| `config/routes/web_app.rb` | 2026-12-20 | R4: `/photos` and `/albums/*` are served by the React app |
+| `app/helpers/context_helper.rb` | 2026-12-20 | R4: JSON-LD context term `ghostAlbums` |
+| `app/serializers/activitypub/actor_serializer.rb` | 2026-12-20 | R4: Actor announces `ghostAlbums` (only when the profile has a public album) |
+| `app/javascript/mastodon/components/account_header/tabs.tsx` | 2026-12-20 | R4: "Albums" tab on local profiles |
+| `app/javascript/mastodon/features/navigation_panel/index.tsx` | 2026-12-20 | R4: Navigation entry "Discover images" |
+| `app/javascript/mastodon/features/ui/util/async-components.ts` | 2026-12-20 | R4: Lazy loaders of the photo pages |
+| `app/javascript/mastodon/features/ui/index.jsx` | 2026-12-20 | R4: Routes `/photos`, `/@:acct/albums`, `/albums/new`, `/albums/:id`, `/albums/:id/edit` |
+| `app/javascript/mastodon/features/compose/components/attachments.tsx` | 2026-12-20 | R4: Alt text reminder under the attachments |
+| `app/javascript/mastodon/locales/de.json` | 2026-12-20 | R4: Keys `ghostnode.photos.*`, `ghostnode.compose.alt_text_reminder` |
+| `app/javascript/mastodon/locales/en.json` | 2026-12-20 | R4: same |
+| `app/javascript/mastodon/locales/fr.json` | 2026-12-20 | R4: same |
+| `app/javascript/mastodon/locales/ja.json` | 2026-12-20 | R4: same |
+| `app/javascript/styles/application.scss` | 2026-12-20 | R4: Imports `ghostnode/photos` |
+| `db/schema.rb` | 2026-12-20 | R4: Tables `ghost_albums`, `ghost_album_items` (additive), schema version |
+| `db/migrate/20261221130000_create_ghost_album_tables.rb` | 2026-12-20 | R4: Additive migration of the album tables |
+| `app/lib/ghostnode/photos.rb` | 2026-12-20 | R4: Image limit from configuration, rules for public grids and federation |
+| `app/lib/ghostnode/photo_feed.rb` | 2026-12-20 | R4: Query of the Discover grid |
+| `app/lib/ghostnode/album_uris.rb` | 2026-12-20 | R4: Addresses of albums (ActivityPub, web) |
+| `app/models/ghost_album.rb` | 2026-12-20 | R4: Album (visibility, order, who may see which post) |
+| `app/models/ghost_album_item.rb` | 2026-12-20 | R4: Post in an album |
+| `app/controllers/api/v1/ghost_albums_controller.rb` | 2026-12-20 | R4: Albums REST API (read, create, change, sort, delete) |
+| `app/controllers/api/v1/ghost_photos_controller.rb` | 2026-12-20 | R4: Discover grid API |
+| `app/controllers/activitypub/ghost_albums_controller.rb` | 2026-12-20 | R4: Albums as ActivityPub collections |
+| `app/serializers/rest/ghost_album_serializer.rb` | 2026-12-20 | R4: Album for the web UI |
+| `app/serializers/activitypub/ghost_album_serializer.rb` | 2026-12-20 | R4: Album as `OrderedCollection` / `OrderedCollectionPage` |
+| `app/serializers/activitypub/ghost_album_list_serializer.rb` | 2026-12-20 | R4: List of the public albums as `Collection` |
+| `app/javascript/ghostnode/photos/api.ts` | 2026-12-20 | R4: Calls of the photo pages |
+| `app/javascript/ghostnode/photos/order.ts` | 2026-12-20 | R4: Order helpers of the album editor |
+| `app/javascript/ghostnode/photos/order.test.ts` | 2026-12-20 | R4: Test of the order helpers |
+| `app/javascript/ghostnode/photos/use_async.ts` | 2026-12-20 | R4: Loader hook |
+| `app/javascript/ghostnode/photos/photo_tile.tsx` | 2026-12-20 | R4: Square photo tile and grid |
+| `app/javascript/ghostnode/photos/discover_photos.tsx` | 2026-12-20 | R4: Discover page |
+| `app/javascript/ghostnode/photos/account_albums.tsx` | 2026-12-20 | R4: Albums tab of a profile |
+| `app/javascript/ghostnode/photos/album_view.tsx` | 2026-12-20 | R4: Album page |
+| `app/javascript/ghostnode/photos/album_editor.tsx` | 2026-12-20 | R4: Create / change / sort albums |
+| `app/javascript/ghostnode/photos/visibility.tsx` | 2026-12-20 | R4: Visibility labels |
+| `app/javascript/ghostnode/components/alt_text_reminder.tsx` | 2026-12-20 | R4: Alt text reminder (never blocks posting) |
+| `app/javascript/ghostnode/components/alt_text_reminder.test.tsx` | 2026-12-20 | R4: Test of the reminder |
+| `app/javascript/styles/ghostnode/_photos.scss` | 2026-12-20 | R4: Styles of the photo pages |
+| `spec/ghostnode/photos_spec.rb` | 2026-12-20 | R4: Spec image limit and federation rule |
+| `spec/ghostnode/photo_albums_spec.rb` | 2026-12-20 | R4: Spec albums (model, REST, ActivityPub, actor) |
+| `spec/ghostnode/photo_discover_spec.rb` | 2026-12-20 | R4: Spec Discover grid |
+| `spec/ghostnode/photo_upload_spec.rb` | 2026-12-20 | R4: Spec EXIF/GPS stripping and 10 images on the upload path |

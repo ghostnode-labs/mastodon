@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -702,6 +702,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
     t.datetime "viewed_at"
     t.integer "year", null: false
     t.index ["account_id", "year"], name: "index_generated_annual_reports_on_account_id_and_year", unique: true
+  end
+
+  create_table "ghost_album_items", force: :cascade do |t|
+    t.bigint "album_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "position", default: 0, null: false
+    t.bigint "status_id", null: false
+    t.index ["album_id", "position", "id"], name: "index_ghost_album_items_on_album_id_and_position_and_id"
+    t.index ["album_id", "status_id"], name: "index_ghost_album_items_on_album_id_and_status_id", unique: true
+    t.index ["status_id"], name: "index_ghost_album_items_on_status_id"
+  end
+
+  create_table "ghost_albums", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.datetime "created_at", null: false
+    t.text "description", default: "", null: false
+    t.integer "position", default: 0, null: false
+    t.string "title", default: "", null: false
+    t.datetime "updated_at", null: false
+    t.integer "visibility", default: 0, null: false
+    t.index ["account_id", "position", "id"], name: "index_ghost_albums_on_account_id_and_position_and_id"
   end
 
   create_table "ghost_club_accounts", force: :cascade do |t|
@@ -1687,6 +1708,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   add_foreign_key "follows", "accounts", column: "target_account_id", name: "fk_745ca29eac", on_delete: :cascade
   add_foreign_key "follows", "accounts", name: "fk_32ed1b5560", on_delete: :cascade
   add_foreign_key "generated_annual_reports", "accounts", on_delete: :cascade
+  add_foreign_key "ghost_album_items", "ghost_albums", column: "album_id", on_delete: :cascade
+  add_foreign_key "ghost_album_items", "statuses", on_delete: :cascade
+  add_foreign_key "ghost_albums", "accounts", on_delete: :cascade
   add_foreign_key "global_follow_recommendations", "accounts", on_delete: :cascade
   add_foreign_key "identities", "users", name: "fk_bea040f377", on_delete: :cascade
   add_foreign_key "instance_moderation_notes", "accounts", on_delete: :cascade

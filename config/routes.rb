@@ -110,6 +110,9 @@ Rails.application.routes.draw do
       resources :collections, only: [:show], as: :actor_collections, constraints: { id: Regexp.union(ActivityPub::CollectionsController::SUPPORTED_COLLECTIONS) }
       resource :followers_synchronization, only: [:show]
       resources :quote_authorizations, only: [:show]
+      # GHOSTNODE fork (R4): albums as ActivityPub collections of the profile
+      resources :ghost_albums, path: 'albums', only: [:index, :show], constraints: { id: /\d+/ }
+      # END GHOSTNODE
     end
   end
 
@@ -165,6 +168,7 @@ Rails.application.routes.draw do
       get '/@:username', as: :short_account
       get '/@:username/featured'
       get '/@:username/collections'
+      get '/@:username/albums' # GHOSTNODE fork (R4)
       get '/@:username/with_replies', as: :short_account_with_replies
       get '/@:username/media', as: :short_account_media
       get '/@:username/tagged/:tag', as: :short_account_tag

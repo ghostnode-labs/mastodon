@@ -30,4 +30,5 @@
 @use 'ghostnode/role_marks';
 @use 'ghostnode/aside'; // R3: optional right sidebar
 @use 'ghostnode/layout'; // R3: full width, 4-column grid, dialogs between the sidebars
+@use 'ghostnode/photos'; // R4: photo pages (Discover grid, albums)
 @use 'ghostnode/adminpages'; // R3: settings/admin full width, forms as cards

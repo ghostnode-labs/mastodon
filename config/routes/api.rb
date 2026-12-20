@@ -11,6 +11,16 @@ namespace :api, format: false do
 
   # JSON / REST API
   namespace :v1 do
+    # GHOSTNODE fork (R4): albums and the Discover photo grid
+    get 'accounts/:account_id/ghost_albums', to: 'ghost_albums#index', as: :account_ghost_albums, constraints: { account_id: /\d+/ }
+    resources :ghost_albums, only: [:create, :show, :update, :destroy] do
+      member do
+        get :statuses
+      end
+    end
+    resources :ghost_photos, only: :index
+    # END GHOSTNODE
+
     resources :statuses, only: [:index, :create, :show, :update, :destroy] do
       scope module: :statuses do
         resources :reblogged_by, controller: :reblogged_by_accounts, only: :index

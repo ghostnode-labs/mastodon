@@ -9,7 +9,8 @@ class ActivityPub::ActorSerializer < ActivityPub::Serializer
   context_extensions :manually_approves_followers, :featured, :also_known_as,
                      :moved_to, :property_value, :discoverable, :suspended,
                      :memorial, :indexable, :attribution_domains, :profile_settings,
-                     :interaction_policies, :actor_featured_collections
+                     :interaction_policies, :actor_featured_collections,
+                     :ghost_albums # GHOSTNODE fork (R4)
 
   attributes :id, :webfinger, :type, :following, :followers,
              :inbox, :outbox, :featured, :featured_tags,
@@ -22,6 +23,7 @@ class ActivityPub::ActorSerializer < ActivityPub::Serializer
 
   attribute :interaction_policy
   attribute :featured_collections
+  attribute :ghost_albums, if: :ghost_albums? # GHOSTNODE fork (R4)
 
   has_one :keypair, key: :public_key, serializer: ActivityPub::PublicKeySerializer
 
@@ -201,6 +203,16 @@ class ActivityPub::ActorSerializer < ActivityPub::Serializer
       },
     }
   end
+
+  # GHOSTNODE fork (R4): public albums of the profile (only announced when there is at least one)
+  def ghost_albums?
+    !instance_actor? && object.local? && GhostAlbum.public_visibility.exists?(account_id: object.id)
+  end
+
+  def ghost_albums
+    ::Ghostnode::AlbumUris.instance.collection_uri(object)
+  end
+  # END GHOSTNODE
 
   def featured_collections
     return nil if instance_actor?

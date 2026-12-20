@@ -1,0 +1,383 @@
+/* SPDX-License-Identifier: AGPL-3.0-only – Copyright © GhostNode Labs */
+
+/* GhostNode-Oberfläche, Etappe R4: Foto-Seiten (Entdecken, Alben, Album-Editor).
+ * Eigene Umsetzung, kein Mastodon- oder Pixelfed-CSS. Volle Breite zwischen den Leisten, Raster mit vier gleichen Spalten
+ * (2 schmal, 1 am Telefon), Karten sz-s|m|l|xl über data-gn-size wie in _layout.scss. Text ≥ 12px, Trefferflächen ≥ 44px,
+ * sichtbarer Fokus kommt aus _theme.scss, Bewegung wird bei „reduzierte Bewegung“ abgeschaltet. */
+
+.gn-photos {
+  --gn-pcols: 1;
+  --gn-ps: 1;
+  --gn-pm: 1;
+  --gn-pl: 1;
+  --gn-pxl: 1;
+
+  box-sizing: border-box;
+  padding: var(--gn-gap);
+  color: var(--color-text-primary);
+}
+
+.gn-photos__intro {
+  margin: 0;
+  padding: var(--gn-gap) var(--gn-gap) 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.gn-photos__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: var(--gn-gap);
+}
+
+.gn-photos__text {
+  flex: 1 1 100%;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gn-photos__meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.gn-photos__empty {
+  margin: 0;
+  padding: var(--gn-gap);
+  color: var(--color-text-secondary);
+}
+
+.gn-photos__error {
+  color: var(--color-text-error);
+}
+
+.gn-photos__actions,
+.gn-photos__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: var(--gn-gap);
+}
+
+/* ---- Raster (4 / 2 / 1 Spalten nach der Breite der Inhaltsfläche) */
+.gn-pgrid {
+  --gn-cols: 1;
+  --gn-s: 1;
+  --gn-m: 1;
+  --gn-l: 1;
+  --gn-xl: 1;
+
+  display: grid;
+  grid-template-columns: repeat(var(--gn-cols), minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  align-items: start;
+  gap: var(--gn-gap);
+  box-sizing: border-box;
+}
+
+.gn-pgrid--tiles {
+  padding: var(--gn-gap);
+  gap: 4px;
+}
+
+@container column (width >= 560px) {
+  .gn-pgrid {
+    --gn-cols: 2;
+    --gn-m: 2;
+    --gn-l: 2;
+    --gn-xl: 2;
+  }
+}
+
+@container column (width >= 960px) {
+  .gn-pgrid {
+    --gn-cols: 4;
+    --gn-m: 2;
+    --gn-l: 3;
+    --gn-xl: 4;
+  }
+}
+
+/* Bilderraster wie die Mediengalerie des Profils (R3): 2 / 3 / 4 quadratische Kacheln, jede Kachel eine Spalte */
+.gn-pgrid--tiles {
+  --gn-cols: 2;
+}
+
+@container column (width >= 560px) {
+  .gn-pgrid--tiles {
+    --gn-cols: 3;
+  }
+}
+
+@container column (width >= 960px) {
+  .gn-pgrid--tiles {
+    --gn-cols: 4;
+  }
+}
+
+.gn-pgrid > [data-gn-size='s'] {
+  grid-column: span var(--gn-s);
+}
+
+.gn-pgrid > [data-gn-size='m'] {
+  grid-column: span var(--gn-m);
+}
+
+.gn-pgrid > [data-gn-size='l'] {
+  grid-column: span var(--gn-l);
+}
+
+.gn-pgrid > [data-gn-size='xl'] {
+  grid-column: 1 / -1;
+}
+
+/* ---- Kachel (quadratisch, erstes Bild des Beitrags) */
+.gn-ptile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  background: var(--color-bg-tertiary);
+  border: 0;
+  border-radius: 8px;
+}
+
+.gn-ptile__link,
+.gn-ptile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gn-ptile__link {
+  position: absolute;
+  inset: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gn-ptile__blur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gn-ptile__hint {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: #fff;
+  background: rgb(4 6 9 / 70%);
+}
+
+.gn-ptile__count,
+.gn-ptile__mark {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  min-width: 24px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  color: #fff; /* Abzeichen liegt immer auf dunkler Fläche, in jedem Theme lesbar */
+  background: rgb(4 6 9 / 80%);
+  border-radius: 999px;
+}
+
+.gn-ptile__mark {
+  color: var(--color-text-on-brand-base);
+  background: var(--color-bg-brand-base);
+}
+
+.gn-ptile--pick {
+  cursor: pointer;
+}
+
+.gn-ptile--pick[aria-pressed='true'] {
+  outline: 3px solid var(--color-border-brand);
+  outline-offset: -3px;
+}
+
+/* ---- Albumkarte */
+.gn-album-card {
+  overflow: hidden;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--gn-card-radius);
+}
+
+.gn-album-card:focus-within {
+  border-color: var(--color-border-brand);
+}
+
+.gn-album-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gn-album-card__cover {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+}
+
+.gn-album-card__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gn-album-card__nocover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--color-bg-brand-softest), var(--color-bg-tertiary));
+}
+
+.gn-album-card__title {
+  padding: 8px 12px 0;
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.gn-album-card__meta {
+  padding: 0 12px 12px;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+/* ---- Editor */
+.gn-aedit__card {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--gn-card-radius);
+}
+
+.gn-aedit__card h2,
+.gn-aedit__card legend {
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.gn-aedit__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+}
+
+.gn-aedit__field input,
+.gn-aedit__field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: 8px;
+}
+
+.gn-aedit__radio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+}
+
+.gn-aedit__radio input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-bg-brand-base);
+}
+
+.gn-aedit__hint {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.gn-aedit__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.gn-aedit__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: 10px;
+}
+
+.gn-aedit__thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.gn-aedit__caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.gn-aedit__buttons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gn-ptile,
+  .gn-album-card {
+    transition: border-color 0.15s ease-out;
+  }
+}
+
+/* Hinweis „Bild ohne Beschreibung“ im Verfassen-Fenster (gleiche Gestalt wie .gn-compose-note aus _aside.scss) */
+.gn-compose-note--alt {
+  color: var(--color-text-warning);
+}

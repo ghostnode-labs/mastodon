@@ -261,3 +261,20 @@ export function ListEdit() {
 export function ListMembers() {
   return import('../../lists/members');
 }
+
+// GHOSTNODE fork (R4): photo pages
+export function DiscoverPhotos() {
+  return import('../../../../ghostnode/photos/discover_photos');
+}
+
+export function AccountAlbums() {
+  return import('../../../../ghostnode/photos/account_albums');
+}
+
+export function AlbumView() {
+  return import('../../../../ghostnode/photos/album_view');
+}
+
+export function AlbumEditor() {
+  return import('../../../../ghostnode/photos/album_editor');
+}

@@ -46,6 +46,10 @@ import {
   Firehose,
   AccountTimeline,
   AccountGallery,
+  AccountAlbums, // GHOSTNODE fork (R4)
+  AlbumEditor,
+  AlbumView,
+  DiscoverPhotos,
   HomeTimeline,
   Followers,
   Following,
@@ -252,6 +256,11 @@ class SwitchingColumnsArea extends PureComponent {
             <WrappedRoute path={['/accounts/:id/followers', '/users/:acct/followers', '/@:acct/followers']} component={Followers} content={children} />
             <WrappedRoute path={['/accounts/:id/following', '/users/:acct/following', '/@:acct/following']} component={Following} content={children} />
             <WrappedRoute path={['/@:acct/media', '/accounts/:id/media']} component={AccountGallery} content={children} />
+            {/* GHOSTNODE fork (R4): photo pages (grid, albums) */}
+            <WrappedRoute path='/photos' component={DiscoverPhotos} content={children} />
+            <WrappedRoute path={['/@:acct/albums', '/accounts/:id/albums']} exact component={AccountAlbums} content={children} />
+            <WrappedRoute path={['/albums/new', '/albums/:id/edit']} component={AlbumEditor} content={children} key='album-editor' />
+            <WrappedRoute path={['/albums/:id', '/@:acct/albums/:id']} component={AlbumView} content={children} />
             <WrappedRoute path='/@:acct/:statusId' exact component={Status} content={children} />
             <WrappedRoute path='/@:acct/:statusId/reblogs' component={Reblogs} content={children} />
             <WrappedRoute path='/@:acct/:statusId/favourites' component={Favourites} content={children} />

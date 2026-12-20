@@ -24,7 +24,8 @@ export const AccountTabs: FC = () => {
   }
 
   const { acct, show_featured, show_media } = account;
-  if (!show_featured && !show_media) {
+  // GHOSTNODE fork (R4): local profiles always have the albums tab
+  if (!show_featured && !show_media && acct.includes('@')) {
     return <hr className={classes.noTabs} />;
   }
 
@@ -41,6 +42,15 @@ export const AccountTabs: FC = () => {
       {show_featured && (
         <TabLink exact to={`/@${acct}/featured`}>
           <FormattedMessage id='account.featured' defaultMessage='Featured' />
+        </TabLink>
+      )}
+      {/* GHOSTNODE fork (R4): albums of local profiles */}
+      {!acct.includes('@') && (
+        <TabLink to={`/@${acct}/albums`}>
+          <FormattedMessage
+            id='ghostnode.photos.albums.title'
+            defaultMessage='Albums'
+          />
         </TabLink>
       )}
     </TabList>

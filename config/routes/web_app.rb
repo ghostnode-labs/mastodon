@@ -34,3 +34,9 @@
   /overview
   /overview/about
 ).each { |path| get path, to: 'home#index' }
+
+# GHOSTNODE fork (R4): photo pages of the web app (image grid, albums)
+%w(
+  /albums/(*any)
+  /photos
+).each { |path| get path, to: 'home#index' }

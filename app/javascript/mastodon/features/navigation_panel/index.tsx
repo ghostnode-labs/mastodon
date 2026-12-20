@@ -8,6 +8,7 @@ import {
   GavelIcon,
   ShieldStarIcon,
   CompassIcon,
+  ImagesIcon, // GHOSTNODE fork (R4)
   MagnifyingGlassIcon,
   UserPlusIcon,
 } from '@phosphor-icons/react';
@@ -116,6 +117,16 @@ const ExpandedNavigationPanel: React.FC<NavigationPanelProps> = ({
     </NavigationLink>
   ) : null;
 
+  // GHOSTNODE fork (R4): public image grid
+  const photos = (
+    <NavigationLink to='/photos' icon={ImagesIcon}>
+      <FormattedMessage
+        id='ghostnode.photos.nav'
+        defaultMessage='Discover images'
+      />
+    </NavigationLink>
+  );
+
   const publicFeedsLink = usePublicFeedsLink();
   const publicFeeds = publicFeedsLink && (
     <NavigationLink
@@ -148,6 +159,7 @@ const ExpandedNavigationPanel: React.FC<NavigationPanelProps> = ({
           {transientSingleColumn && <TransientSingleColumnCallout />}
           <ul className={classes.list}>
             {explore}
+            {photos}
             {publicFeeds}
             <NavigationLink to='/bookmarks' icon={BookmarkSimpleIcon}>
               <FormattedMessage

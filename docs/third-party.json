@@ -115,5 +115,18 @@
     "note": "Unverändert aus Mastodon übernommen; läuft im Browser, keine Daten an Dritte",
     "date": "2026-12-20",
     "adult": false
+  },
+  {
+    "kind": "nurgelesen",
+    "name": "Pixelfed",
+    "version": "v0.15.2 (b19607f1315b)",
+    "where": "Idee der Foto-Funktionen (R4): Profil-Raster, Alben, Entdecken-Raster, Alt-Text-Erinnerung; Umsetzung in app/javascript/ghostnode/photos, app/models/ghost_album.rb, app/lib/ghostnode/photos.rb",
+    "source_url": "https://github.com/pixelfed/pixelfed",
+    "licence": "AGPL-3.0-only",
+    "licence_note": "nur gelesen zur Orientierung, kein Code übernommen; Umsetzung eigen (Ruby on Rails / React)",
+    "copyright": "Pixelfed contributors",
+    "note": "Steht zusätzlich in den Kopfzeilen der betroffenen eigenen Dateien als \"Idee von Pixelfed v0.15.2\"",
+    "date": "2026-12-20",
+    "adult": false
   }
 ]
