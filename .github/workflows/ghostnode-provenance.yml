@@ -18,8 +18,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Fetch the upstream base commit (Mastodon v5.0.4) for the manifest check
+        run: git fetch --no-tags --depth=1 origin ba8e15a133d7c6f9561ef3ae6345fe3e3f840400
       - name: Provenance check
-        run: ruby bin/ghostnode-provenance
+        run: ruby bin/ghostnode-provenance --verify-manifest
       - name: REUSE lint
         run: |
           python3 -m venv "$RUNNER_TEMP/reuse"
