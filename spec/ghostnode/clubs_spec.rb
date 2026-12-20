@@ -7,7 +7,7 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
   around { |example| ClimateControl.modify(ghostnode_env) { example.run } }
 
   let(:site_url) { "#{GhostnodeSiteHelpers::SITE_URL}/sozapi.php" }
-  let(:starts) { 2.days.from_now.to_i }
+  let(:starts) { (Time.now.in_time_zone('Europe/Berlin').beginning_of_day + 2.days + 12.hours).to_i } # noon: the time line has one day (stable at any hour)
   let(:club) do
     { 'club' => 7, 'slug' => 'night-owls', 'name' => 'Night Owls', 'descr' => 'Late night chats', 'lang' => 'de', 'topic' => 'chill',
       'url' => 'https://site.example/nexus.php?club=night-owls', 'avatar' => 'https://img.example/owls.jpg', 'banner' => 'https://img.example/owls.jpg', 'created' => 1_800_000_000 }
@@ -68,6 +68,12 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
       expect(Ghostnode::ClubEvent.find_by(club_id: 7, event_id: 3).status_id).to eq status.id
     end
 
+    it 'writes the time in Europe/Berlin, also across midnight and in summer time' do
+      late = Time.find_zone('Europe/Berlin').local(2027, 7, 3, 23, 30).to_i
+      text = described_class.event_text(described_class.clean_event(event.merge('starts' => late, 'ends' => late + 7200)))
+      expect(text).to include('🕒 03.07.2027 23:30 – 04.07.2027 01:30 (CEST)')
+    end
+
     it 'is idempotent: a second run changes and posts nothing' do
       described_class.sync(7)
       expect { described_class.sync(7) }.to_not(change { [Status.count, StatusEdit.count, Account.count] })
@@ -93,7 +99,20 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
       expect(status.text).to_not include('@victim')
       expect(status.text).to_not include('evil.example')
       expect(status.text).to_not include('#')
-      expect(status.text).to_not include('\uFF03')
+      expect(status.text).to_not include("\uFF03")
+    end
+
+    it 'neutralises fullwidth hashtags and links of every scheme Mastodon links' do
+      evil = event.merge('title' => "Meet \uFF03fullwidth now", 'descr' => 'gemini://evil.example/x ipfs://abc xmpp:x@evil.example magnet:?xt=urn:btih:abc ok',
+                         'place' => 'dat://evil.example')
+      allow(described_class).to receive(:fetch_events).and_return([true, [described_class.clean_event(evil)]])
+      described_class.sync(7)
+      status = club_account.statuses.first
+      expect(status.tags).to be_empty
+      expect(status.text).to_not include("\uFF03")
+      expect(status.text).to_not include('evil.example')
+      expect(status.text).to_not include('magnet:')
+      expect(status.text).to_not include('ipfs:')
     end
 
     it 'keeps the account when an image cannot be fetched' do
@@ -104,7 +123,7 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
     end
 
     it 'takes images only through the SSRF-safe fetcher' do
-      private_club = club.merge('avatar' => 'http://127.0.0.1:9/a.jpg', 'banner' => 'http://10.0.0.5/b.jpg')
+      private_club = club.merge('avatar' => 'https://127.0.0.1:9/a.jpg', 'banner' => 'https://10.0.0.5/b.jpg')
       WebMock.allow_net_connect! # the address check of Request runs before any connection is made
       allow(PrivateAddressCheck).to receive(:private_address?).and_call_original
       allow(described_class).to receive(:fetch_club).and_return(described_class.clean_club(private_club))
@@ -213,6 +232,25 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
       expect(Ghostnode::ClubAccount.find_by(club_id: 7).state).to eq 'active'
     end
 
+    it 'does not lift a moderator suspension when the club leaves the website and comes back' do
+      club_account.suspend!(block_email: false)
+      clubs.clear
+      described_class.sync(7)
+      expect(Ghostnode::ClubAccount.find_by(club_id: 7).state).to eq 'removed_mod'
+      clubs << club
+      events << event.merge('event' => 9, 'url' => 'https://site.example/nexus.php?club=night-owls&event=9')
+      expect { described_class.sync(7) }.to_not change(Status, :count)
+      expect(club_account.reload).to be_suspended
+    end
+
+    it 'removes nothing when the website lists the club with an unexpected field' do
+      clubs[0] = club.merge('url' => 'https://other.example/nexus.php?club=night-owls')
+      expect { described_class.sync(7) }.to raise_error(Ghostnode::SiteApi::Untrusted)
+      expect(club_account.reload).to_not be_suspended
+      described_class.reconcile_all
+      expect(club_account.reload).to_not be_suspended
+    end
+
     it 'ignores a club that was never published' do
       expect { described_class.sync(99) }.to_not raise_error
       expect(Ghostnode::ClubAccount.where(club_id: 99)).to be_none
@@ -234,9 +272,13 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
     end
 
     it 'ignores entries with invalid fields' do
-      bad = [club.merge('slug' => '../x'), club.merge('club' => '7'), club.merge('url' => 'javascript:alert(1)'), club.merge('url' => 'https://u:p@site.example/'), club.merge('name' => 'ab'), 'x', nil]
+      bad = [club.merge('slug' => '../x'), club.merge('club' => '7'), club.merge('url' => 'javascript:alert(1)'), club.merge('url' => 'https://u:p@site.example/'), club.merge('name' => 'ab'), 'x', nil,
+             club.merge('url' => 'http://site.example/nexus.php?club=night-owls'), club.merge('url' => 'https://evil.example/nexus.php?club=night-owls'),
+             club.merge('url' => 'https://site.example.evil.example/x')]
       expect(bad.filter_map { |c| described_class.clean_club(c) }).to be_empty
       expect(described_class.clean_club(club.merge('avatar' => 'ftp://x/y.png'))[:avatar]).to be_nil
+      expect(described_class.clean_club(club.merge('avatar' => 'http://img.example/a.png'))[:avatar]).to be_nil
+      expect(described_class.clean_event(event.merge('url' => 'https://evil.example/e'))).to be_nil
       expect(described_class.clean_event(event.merge('status' => 'deleted'))).to be_nil
       expect(described_class.clean_event(event.merge('starts' => '1'))).to be_nil
     end
@@ -287,6 +329,15 @@ RSpec.describe Ghostnode::Clubs, :ghostnode do
       stub_site { |_act, _body| { 'ok' => true, 'clubs' => [], 'next' => 5 } }
       expect { described_class.reconcile_all }.to raise_error(Ghostnode::SiteApi::Untrusted)
       expect(club_account.reload).to_not be_suspended
+    end
+
+    it 'stops and reports when an empty list would remove all accounts (two or more)' do
+      described_class.sync(7)
+      Ghostnode::ClubAccount.create!(club_id: 100, account: Fabricate(:account, username: 'club_x9', domain: nil), slug: 'x-club-9')
+      clubs.clear
+      expect(described_class.reconcile_all).to be false
+      expect(club_account.reload).to_not be_suspended
+      expect(Ghostnode::ClubAccount.where(state: 'active').count).to eq 2
     end
 
     it 'stops and reports when more than half of at least four accounts would go' do

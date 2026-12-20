@@ -18,13 +18,13 @@
 class Ghostnode::ClubAccount < ApplicationRecord
   self.table_name = 'ghost_club_accounts'
 
-  STATES = %w(active removed).freeze
+  STATES = %w(active removed removed_mod).freeze # removed = suspended by the sync; removed_mod = gone from the website while suspended by a moderator
 
   belongs_to :account
   validates :club_id, presence: true, uniqueness: true
   validates :state, inclusion: { in: STATES }
 
   def removed?
-    state == 'removed'
+    state.start_with?('removed')
   end
 end

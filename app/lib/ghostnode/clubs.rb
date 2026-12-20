@@ -23,12 +23,13 @@ module Ghostnode
     ZONE = 'Europe/Berlin'
     MAX_PAGES = 50
     MAX_NEW_POSTS = 10 # per club and run (no flood on the first sync)
-    BRAKE_MIN = 4 # reconcile: removing more than half of at least this many accounts needs a human
+    BRAKE_MIN = 2 # reconcile: removing more than half (and at least this many) of the accounts needs a human (an empty list by error never removes all)
     STATUS_MAX = 480
     NAME_MAX = Account::DISPLAY_NAME_LENGTH_LIMIT
     NOTE_MAX = Account::NOTE_LENGTH_LIMIT
     CONTROL_RE = /[[:cntrl:]]+/
-    URL_RE = %r{(?:https?://|www\.)\S+}i
+    # every scheme Mastodon links (http(s), dat, ipfs, gemini, ...) plus www., xmpp: and magnet: (app/lib/extractor.rb)
+    URL_RE = %r{(?:[a-z][a-z0-9+.-]*://|www\.|xmpp:|magnet:)\S*}i
 
     module_function
 
@@ -54,15 +55,20 @@ module Ghostnode
     def reconcile_all
       return false unless enabled?
 
-      listed = fetch_all
+      listed, present = fetch_all
       listed.each { |entry| sync_entry(entry) }
-      gone = Ghostnode::ClubAccount.where(state: 'active').where.not(club_id: listed.pluck(:club)).pluck(:club_id)
+      # an entry with an unexpected field is "present, not published" - never "gone" (no removal because of a validation rule)
+      gone = Ghostnode::ClubAccount.where(state: 'active').where.not(club_id: present).pluck(:club_id)
       active = Ghostnode::ClubAccount.where(state: 'active').count
       if gone.size >= BRAKE_MIN && gone.size * 2 > active
         audit('club.reconcile_brake', 'clubs', { 'gone' => gone.size, 'active' => active }, level: 'warn')
         return false
       end
-      gone.each { |id| sync(id) } # asks the website once more per club before removing
+      gone.each do |id|
+        sync(id) # asks the website once more per club before removing
+      rescue Mastodon::RaceConditionError
+        nil # another run is on it
+      end
       true
     end
 
@@ -79,19 +85,25 @@ module Ghostnode
       clubs = answer['clubs']
       raise Ghostnode::SiteApi::Untrusted, 'club.list without list' unless clubs.is_a?(Array)
 
-      clubs.filter_map { |raw| clean_club(raw) }.find { |entry| entry[:club] == club_id }
+      entry = clubs.filter_map { |raw| clean_club(raw) }.find { |item| item[:club] == club_id }
+      # listed but with an unexpected field: change nothing (no removal because of a validation rule or a configuration mismatch)
+      raise Ghostnode::SiteApi::Untrusted, 'club.list entry invalid' if entry.nil? && clubs.any? { |raw| raw.is_a?(Hash) && raw['club'] == club_id }
+
+      entry
     end
 
     def fetch_all
       entries = []
+      present = []
       after = 0
       MAX_PAGES.times do
         answer = Ghostnode::SiteApi.call('club.list', { 'after' => after, 'limit' => 100 })
         raise Ghostnode::SiteApi::Untrusted, 'club.list without list' unless answer['clubs'].is_a?(Array)
 
         entries.concat(answer['clubs'].filter_map { |raw| clean_club(raw) })
+        present.concat(answer['clubs'].filter_map { |raw| raw['club'] if raw.is_a?(Hash) && raw['club'].is_a?(Integer) })
         nxt = answer['next']
-        return entries.uniq { |entry| entry[:club] } if nxt.nil?
+        return [entries.uniq { |entry| entry[:club] }, present.uniq] if nxt.nil?
         raise Ghostnode::SiteApi::Untrusted, 'club.list cursor' unless nxt.is_a?(Integer) && nxt > after
 
         after = nxt
@@ -110,7 +122,7 @@ module Ghostnode
     def clean_club(raw)
       return nil unless raw.is_a?(Hash) && raw['club'].is_a?(Integer) && raw['club'].positive? && raw['slug'].is_a?(String) && SLUG_RE.match?(raw['slug'])
 
-      url = clean_url(raw['url'])
+      url = clean_url(raw['url'], site: true)
       return nil unless url && raw['name'].is_a?(String) && raw['name'].strip.size >= 3
 
       { club: raw['club'], slug: raw['slug'], name: text(raw['name'], NAME_MAX), descr: text(raw['descr'].to_s, 300), url: url,
@@ -121,29 +133,42 @@ module Ghostnode
       return nil unless raw.is_a?(Hash) && raw['event'].is_a?(Integer) && raw['event'].positive? && raw['starts'].is_a?(Integer) && raw['ends'].is_a?(Integer)
       return nil unless raw['title'].is_a?(String) && raw['title'].strip.size >= 3 && %w(active cancelled).include?(raw['status'])
 
-      url = clean_url(raw['url'])
+      url = clean_url(raw['url'], site: true)
       return nil unless url
 
       { event: raw['event'], title: text(raw['title'], 80), descr: text(raw['descr'].to_s, 500), place: text(raw['place'].to_s, 160),
         starts: raw['starts'], ends: raw['ends'], status: raw['status'], url: url }
     end
 
-    # http(s) address without login part and without control characters; nil when invalid (optional: '' is allowed and gives nil, too)
-    def clean_url(value, optional: false)
+    # https address without login part and without control characters; nil when invalid (optional: '' is allowed and gives nil, too).
+    # site: true = links that end up in posts and bios: only to the website itself (host of GHOSTSOZIALS_SITE_URL or OIDC_ISSUER).
+    def clean_url(value, optional: false, site: false)
       return nil if value.nil? || (optional && value == '')
-      return nil unless value.is_a?(String) && value.size <= 400 && !CONTROL_RE.match?(value)
+      return nil unless value.is_a?(String) && value.size <= 400 && !CONTROL_RE.match?(value) && !value.match?(/\s/)
 
       uri = Addressable::URI.parse(value)
-      uri.userinfo.nil? && %w(http https).include?(uri.scheme) && uri.host.present? ? uri.normalize.to_s : nil
+      return nil unless uri.userinfo.nil? && uri.scheme == 'https' && uri.host.present?
+      return nil if site && !site_hosts.include?(uri.normalized_host)
+
+      uri.normalize.to_s
     rescue Addressable::URI::InvalidURIError
       nil
+    end
+
+    def site_hosts
+      [Ghostnode::SiteApi.config.url, ENV.fetch('OIDC_ISSUER', nil)].filter_map do |value|
+        uri = Addressable::URI.parse(value.to_s)
+        uri.normalized_host if uri.scheme == 'https' && uri.host.present?
+      rescue Addressable::URI::InvalidURIError
+        nil
+      end.uniq
     end
 
     # --- text --------------------------------------------------------------------------------------------------------
 
     # club texts come from members of the website: no control characters, no @mentions, no #hashtags, no foreign links in what we post
     def text(value, max)
-      value.to_s.gsub(CONTROL_RE, ' ').gsub(URL_RE, '').tr('@', "\uFF20").tr('#', "\u266F").squeeze(' ').strip[0, max].to_s
+      value.to_s.gsub(CONTROL_RE, ' ').gsub(URL_RE, '').tr('@', "\uFF20").tr("#\uFF03", "\u266F\u266F").squeeze(' ').strip[0, max].to_s
     end
 
     def truncate(value, max)
@@ -181,11 +206,11 @@ module Ghostnode
       return unless rec
 
       account = rec.account
-      if rec.removed?
-        revive(rec, account)
-      elsif account.suspended?
-        return # a moderator suspended it: the sync never undoes that
-      end
+      return if account.nil? # deleted by an admin: never recreated under the same link
+
+      revive(rec, account) if rec.removed?
+      return if account.suspended? # a moderator suspended it: the sync never undoes that
+
       update_profile(rec, account, entry)
       sync_events(account, entry)
     end
@@ -214,8 +239,9 @@ module Ghostnode
       "club_#{entry[:slug].tr('-', '_')}"[0, Account::USERNAME_LENGTH_LIMIT]
     end
 
+    # only a suspension that the sync made itself (state 'removed') is lifted; 'removed_mod' = it was already suspended by a moderator
     def revive(rec, account)
-      if account.suspended?
+      if account.suspended? && rec.state == 'removed'
         account.unsuspend!
         UnsuspendAccountService.new.call(account)
       end
@@ -250,11 +276,15 @@ module Ghostnode
       return if rec.nil? || rec.removed?
 
       account = rec.account
-      unless account.suspended?
+      return rec.update!(state: 'removed_mod') if account.nil?
+
+      if account.suspended?
+        rec.update!(state: 'removed_mod') # a moderator was first: a later revive must not lift that suspension
+      else
         account.suspend!(origin: :local, block_email: false)
         SuspendAccountService.new.call(account)
+        rec.update!(state: 'removed')
       end
-      rec.update!(state: 'removed')
       audit('club.account_removed', "club:#{club_id}", { 'club' => club_id, 'account' => account.id })
     end
 
