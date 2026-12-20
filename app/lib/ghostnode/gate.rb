@@ -12,6 +12,16 @@
 #   * caches are short (gate answers: the website's ttl, at most 15 s; state: 5 s) and are cleared by user.changed / state.changed;
 #   * the only place that decides about 18+ content is Ghostnode::Gate.adult? (neutral name, no wording in public UI).
 # Switch: GHOSTNODE_GATE=true (set by the root-script role); without it the fork behaves like upstream.
+#
+# Sign-in (only GhostID): every web session is marked with how it was created (Warden hook in config/initializers/ghostnode_gate.rb):
+# 'oidc' = GhostID sign-in, anything else = local password sign-in. A local password session is refused and ended, and local sign-up
+# (web and API) is closed - except for the emergency accounts below.
+#
+# Emergency access (owner rule of the website: the owner is never locked out; the only protection is the sign-in with 2FA):
+# GHOSTNODE_EMERGENCY_USER_IDS = local user ids (comma separated, set only by root in /etc/ghostnode/ghostsozials.env). Such an account
+# may use the password form (/auth/sign_in?lokal=1) when it has local 2FA (TOTP or security key, enforced by Mastodon at sign-in).
+# The website still decides whenever it answers; only when it does not answer (or the account has no GhostID identity yet) the
+# emergency account passes every gate except 18+ (adult? never opens without the website). Every such pass is audited (security).
 module Ghostnode
   module Gate
     extend ActiveSupport::Concern
@@ -27,6 +37,10 @@ module Ghostnode
       admin/ghostnode
     ).freeze
     EXEMPT = { 'auth/sessions' => %w(destroy), 'auth/omniauth_callbacks' => :all, 'ghostnode/site_api' => :all }.freeze
+    # local sign-up is closed while the gate is on (accounts come only from GhostID), also when OMNIAUTH_ONLY is not set
+    SIGNUP = { 'auth/registrations' => %w(new create), 'api/v1/accounts' => %w(create) }.freeze
+    LOGIN_KEY = 'ghostnode.login'
+    EMERGENCY_AUDIT_SECONDS = 600
     SUB_RE = /\A[1-9][0-9]{0,9}\z/
     PROVIDER = 'openid_connect'
 
@@ -43,6 +57,38 @@ module Ghostnode
     class << self
       def enabled?
         ENV['GHOSTNODE_GATE'] == 'true'
+      end
+
+      # local user ids of the emergency accounts (root-only env); at most 10, digits only
+      def emergency_ids(env = ENV)
+        env['GHOSTNODE_EMERGENCY_USER_IDS'].to_s.split(/[\s,]+/).grep(/\A[1-9][0-9]{0,18}\z/).first(10).map(&:to_i)
+      end
+
+      # emergency account = on the root list AND local 2FA switched on (without 2FA there is no emergency access at all)
+      def emergency_user?(user)
+        !user.nil? && emergency_ids.include?(user.id) && user.two_factor_enabled?
+      rescue
+        false
+      end
+
+      # how a web session was created; the Warden hook stores this in the (encrypted, signed) session
+      def login_method_for(env)
+        env['omniauth.auth'].present? ? 'oidc' : 'local'
+      end
+
+      def signup?(controller_path, action)
+        SIGNUP[controller_path]&.include?(action.to_s) || false
+      end
+
+      # audit an emergency pass at most once per account, area and 10 minutes (queued; delivered when the website is back)
+      def audit_emergency(user, sub, area, reason)
+        first = with_redis { |r| r.set("ghostnode:emergency:#{user.id}:#{area}", '1', nx: true, ex: EMERGENCY_AUDIT_SECONDS) }
+        return unless first
+
+        Rails.logger.warn("ghostnode gate: emergency access user=#{user.id} area=#{area} reason=#{reason}")
+        Ghostnode::Audit.write(action: 'gate.emergency', target: "user:#{user.id}", sub: sub, meta: { 'area' => area, 'reason' => reason }, level: 'security')
+      rescue
+        Ghostnode::Audit.write(action: 'gate.emergency', target: "user:#{user.id}", sub: sub, meta: { 'area' => area, 'reason' => reason }, level: 'security')
       end
 
       # GhostID number (OIDC sub) of a local user; nil = no GhostID identity (local password accounts are not allowed)
@@ -249,15 +295,26 @@ module Ghostnode
     # before_action of ApplicationController (and so of every web and API controller)
     def ghostnode_gate!
       return unless Ghostnode::Gate.enabled?
+      return ghostnode_gate_deny!(403, 'signup_closed') if Ghostnode::Gate.signup?(controller_path, action_name)
       return if Ghostnode::Gate.exempt?(controller_path, action_name)
 
       user = current_user
       return if user.nil? # anonymous: public reading stays possible
 
-      sub = Ghostnode::Gate.sub_for(user)
-      return ghostnode_gate_deny!(403, 'no_identity') if sub.nil?
+      emergency = Ghostnode::Gate.emergency_user?(user)
+      unless emergency || ghostnode_token_auth? || session[Ghostnode::Gate::LOGIN_KEY] == 'oidc'
+        ghostnode_end_session!
+        return ghostnode_gate_deny!(403, 'local_login')
+      end
 
+      sub = Ghostnode::Gate.sub_for(user)
       area = Ghostnode::Gate.area_for(controller_path, request.request_method)
+      if sub.nil?
+        return Ghostnode::Gate.audit_emergency(user, nil, area, 'no_identity') if emergency
+
+        return ghostnode_gate_deny!(403, 'no_identity')
+      end
+
       result = if area == 'moderate'
                  first = Ghostnode::Gate.check(sub, 'moderate')
                  first.ok? ? first : Ghostnode::Gate.check(sub, 'admin')
@@ -266,6 +323,7 @@ module Ghostnode
                end
       return if result.ok?
       return if result.unreachable && area == 'access' # reading continues while the website is down
+      return Ghostnode::Gate.audit_emergency(user, sub, area, 'unreachable') if result.unreachable && emergency
 
       if result.unreachable
         response.set_header('Retry-After', '30')
@@ -274,6 +332,20 @@ module Ghostnode
 
       Ghostnode::SiteEvents.revoke_sessions(user) if %w(banned inactive no_access age unknown).include?(result.reason)
       ghostnode_gate_deny!(403, result.reason)
+    end
+
+    # the request is authenticated by an OAuth token (API clients, the web app's own token) and not by the session cookie;
+    # such tokens can only be issued from a gated web session (OAuth authorize runs through this gate)
+    def ghostnode_token_auth?
+      respond_to?(:current_resource_owner, true) && current_resource_owner.present?
+    rescue
+      false
+    end
+
+    def ghostnode_end_session!
+      sign_out(:user) if respond_to?(:sign_out, true)
+    rescue
+      nil
     end
 
     def ghostnode_gate_deny!(status, reason)
