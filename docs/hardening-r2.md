@@ -81,3 +81,45 @@ are cached per signature (`Vary: Signature`). **The website's own ActivityPub cl
 - 5a.1 POST `host` rule (section 3, item 1).
 - ImageMagick `policy.xml` / delegates on the server (4.).
 - Inbox rate limit and Content-Type rule in the nginx template (R8).
+
+## 8. Opus review (2026-12-20) - decisions and follow-ups
+
+Review of `work/r2` against `work/r0`. Fixed in small commits on the branch:
+- SSO name: the suffix (`_1`, `_2`, ...) could push a 30-character GhostID name over `Account::USERNAME_LENGTH_LIMIT`, so the sign-in failed
+  with `RecordInvalid`; the base is now shortened so name + suffix stay within 30. The lookup uses the same scope as `UniqueUsernameValidator`
+  (`with_username` + `with_domain(nil)`). New specs pin that a name collision **never** signs into the existing local account (identity stays bound to
+  `sub`, reattach by e-mail stays off: same name and e-mail -> refused, not merged).
+- SSRF spec: the two new prefixes `2001:2::/48`, `100:0:0:1::/64` are now tested, plus public neighbours (`2001:3::1`, `2001:4860:4860::8888`, `2a01:4f8::1`).
+- Error text "more than 10 files" also in `fr`, `ja` and `en-GB` (target languages de/en/fr/ja).
+
+Checked and fine:
+- Limit 10: every Ruby use goes through `Status::MEDIA_ATTACHMENTS_LIMIT` (post/update services, `ordered_media_attachments`, `StatusEdit`, incoming
+  `Create` and `Update`, both instance serializers v1/v2). No other hard-coded 4 in validators, polls, scheduled posts, mailers or views
+  (they iterate all attachments). Web UI only had the two fallbacks and the gallery layout. Uploads in the compose form are a vertical list.
+- IANA: `5f00::/16` (RFC 9602, SRv6 SIDs, not globally reachable), `2001:2::/48` (RFC 5180), `100:0:0:1::/64` (RFC 9780), `fec0::/10` and `::ffff:0:0:0/96`
+  are all outside global unicast `2000::/3` or explicitly non-global - nothing reachable is blocked by mistake.
+- Backfill with the instance actor: only **public** `Create` items are imported anyway, so nothing is lost that the follower key would have added.
+  Servers that serve an outbox only to followers (followers-only threads, user-scoped authorized fetch) now return less or nothing - the backfill then
+  imports nothing (fail-safe, no error); a user key is never used for a fetch the user did not trigger.
+- `sandbox` CSP: only affects documents opened directly (top-level navigation to a `/system` URL); `<img>`, `<video>`, `<audio>` and `fetch` subresources
+  ignore the response CSP, so display in the web UI and apps is unchanged.
+- Throttle 100 uploads / 30 min / account: 10 full posts per half hour, only for signed-in GhostID users; unattached uploads are removed by the vacuum job.
+
+Decisions (lead may overrule):
+- **POST `host`:** keep upstream (not required). Stock peers sign it anyway; the residual risk is replaying a correctly signed delivery to another server
+  within 5 minutes, which only delivers what the actor already sent. Update plan 5a.1 accordingly.
+- **JSON depth:** keep 100 (`JSON.parse` default in `body_to_json`). The 1 MB body and the JSON-LD node budget bound the work; a 32 limit would need a patch of
+  an upstream helper used by all JSON input. Update plan 5a.2 accordingly.
+- **Video in V1:** recommendation: **keep video** in the code and the compose form. The running Mastodon instance already allows video for current users;
+  removing it would take away an existing feature. "V1 = text + up to 10 images" applies to the new photo features (grid, albums, discover grid show images only).
+  Needs the owner's confirmation.
+
+Follow-ups (not in R2):
+- Translations: the other upstream locales still say "4"; proposal for R3/i18n: interpolate `%{limit}` in `too_many` for de/en/fr/ja only.
+- Interop: stock Mastodon peers show only the first 4 of our images; show a hint in the compose form (R3). Incoming remote posts may now carry up to 10 media
+  downloads instead of 4.
+- Server (R8): nginx must send `sandbox` for `/system/` too; ML-DSA-44 signatures need OpenSSL >= 3.5 (the test container has 3.0.13: the 3 ML-DSA specs fail
+  on `work/r0` as well - environment, not R2); production with older OpenSSL refuses such signatures (fail closed).
+- Tests: parallel spec runs share Redis `127.0.0.1:6379` and `spec/rails_helper.rb` deletes all keys between examples -> `spec/ghostnode/backfill_spec.rb`
+  is flaky when another worktree runs at the same time. Run with an own `GS_REDIS_PORT` per worktree (all green that way).
+- Option for later: treat every IPv6 address outside `2000::/3` (except the explicit exceptions) as private, instead of listing reserved ranges one by one.
