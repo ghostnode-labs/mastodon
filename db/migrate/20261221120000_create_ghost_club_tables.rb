@@ -8,7 +8,7 @@ class CreateGhostClubTables < ActiveRecord::Migration[8.1]
       t.bigint :club_id, null: false # club id on the GhostNode website
       t.bigint :account_id, null: false
       t.string :slug, null: false, default: ''
-      t.string :state, null: false, default: 'active' # active | removed (suspended by the sync, not by a moderator)
+      t.string :state, null: false, default: 'active' # active | removed (suspended by the sync) | removed_mod (left the website while a moderator had suspended it)
       t.string :fingerprint, null: false, default: ''
       t.timestamps
     end
