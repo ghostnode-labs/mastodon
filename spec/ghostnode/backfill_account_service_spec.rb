@@ -62,6 +62,27 @@ RSpec.describe Ghostnode::BackfillAccountService do
     expect { subject.call(account, limit: 10) }.to change { Status.where(account: account).count }.by(3)
   end
 
+  # GhostNode R2 (plan 5a.3): outgoing GETs are signed with the instance actor, never with the key of a local follower
+  it 'signs its fetches with the instance actor even when a local user follows the account' do
+    follower = Fabricate(:account)
+    follower.follow!(account)
+    stub_outbox([[create_activity(note(1))]])
+    signers = []
+    allow(Request).to receive(:new).and_wrap_original do |original, *args, **kwargs|
+      original.call(*args, **kwargs).tap do |request|
+        allow(request).to receive(:on_behalf_of).and_wrap_original do |inner, actor, **opts|
+          signers << actor
+          inner.call(actor, **opts)
+        end
+      end
+    end
+
+    subject.call(account, limit: 10)
+
+    expect(signers).to_not be_empty
+    expect(signers.uniq).to eq [Account.representative]
+  end
+
   it 'stops at the limit' do
     stub_outbox([(1..5).map { |i| create_activity(note(i)) }])
 

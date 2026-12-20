@@ -35,7 +35,7 @@ RSpec.describe 'Public files' do
         .to eq "public, max-age=#{Mastodon::Middleware::PublicFileServer::CACHE_TTL}, immutable"
 
       expect(response.headers['Content-Security-Policy'])
-        .to eq "default-src 'none'; form-action 'none'"
+        .to eq "default-src 'none'; form-action 'none'; sandbox" # GhostNode fork (R2): + sandbox
 
       expect(response.headers['X-Content-Type-Options'])
         .to eq 'nosniff'

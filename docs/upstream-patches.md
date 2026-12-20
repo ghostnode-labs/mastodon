@@ -94,3 +94,24 @@ Provenance and review only, no behaviour change of the running server.
 | `spec/ghostnode/us_integrations_defaults_spec.rb` | 2026-12-20 | Spec: US/third-party integrations are off by default |
 | `.github/workflows/ghostnode-provenance.yml` | 2026-12-20 | Lightweight CI job: provenance check + `reuse lint` (publishes nothing) |
 | `GHOSTNODE.md` | 2026-12-20 | Modified in R0: pointer to the project home, provenance section (see also above) |
+
+## Stage R2 "Hardening + 10 images" (2026-12-20)
+
+Details and review result: `docs/hardening-r2.md`. Changed upstream files carry `GHOSTNODE` / `GhostNode fork (R2)` comments.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/lib/private_address_check.rb` | 2026-12-20 | GHOSTNODE block: more blocked ranges (IPv4-translated `::ffff:0:0:0/96`, site-local, SRv6, benchmarking, dummy prefix) - SSRF guard, plan 5a.3 |
+| `app/models/status.rb` | 2026-12-20 | `MEDIA_ATTACHMENTS_LIMIT` 4 -> 10 (images per post) |
+| `app/javascript/mastodon/actions/compose.js` | 2026-12-20 | Fallback for `max_media_attachments` 4 -> 10 |
+| `app/javascript/mastodon/features/compose/components/footer.tsx` | 2026-12-20 | Fallback for `max_media_attachments` 4 -> 10 |
+| `app/javascript/mastodon/components/media_gallery.jsx` | 2026-12-20 | Gallery layout for 5-10 images (two columns, rows as needed) until R3 |
+| `config/locales/en.yml`, `config/locales/de.yml` | 2026-12-20 | Error text "more than 10 files" |
+| `config/initializers/rack_attack.rb` | 2026-12-20 | Media upload throttle 30 -> 100 per 30 min (10 images per post) |
+| `lib/mastodon/middleware/public_file_server.rb` | 2026-12-20 | `sandbox` added to the CSP of `/system` files (plan 5a.5) |
+| `spec/requests/public_files_spec.rb` | 2026-12-20 | Spec follows the CSP change |
+| `app/models/concerns/user/omniauthable.rb` | 2026-12-20 | `ensure_unique_username` case-insensitive (GhostID names differing only in case) |
+| `app/services/ghostnode/backfill_account_service.rb` | 2026-12-20 | (own file) Backfill fetches signed with the instance actor, not a local follower's key |
+| `docs/hardening-r2.md` | 2026-12-20 | (new) R2 review result |
+| `spec/ghostnode/ssrf_guard_spec.rb`, `signature_policy_spec.rb`, `media_hardening_spec.rb` | 2026-12-20 | (new) SSRF, signature/inbox and media/10-images specs |
+| `spec/ghostnode/backfill_account_service_spec.rb`, `ghostnode_sso_spec.rb` | 2026-12-20 | Added specs for the two fixes above |

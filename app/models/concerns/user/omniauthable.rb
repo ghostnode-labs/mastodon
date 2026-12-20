@@ -117,7 +117,7 @@ module User::Omniauthable
       username = starting_username
       i        = 0
 
-      while Account.exists?(username: username, domain: nil)
+      while Account.where(domain: nil).exists?(['lower(username) = ?', username.downcase]) # GhostNode fork (R2): case-insensitive like the username validator
         i       += 1
         username = "#{starting_username}_#{i}"
       end

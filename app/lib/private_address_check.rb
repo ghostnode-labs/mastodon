@@ -29,6 +29,14 @@ module PrivateAddressCheck
     IPAddr.new('fc00::/7'),        # Unique local address
     IPAddr.new('3fff::/20'),       # Addresses used in documentation and example source code
     IPAddr.new('ff00::/8'),        # Multicast
+
+    # GHOSTNODE (2026-12-20, stage R2): ranges missing upstream that can still reach internal hosts or are reserved
+    IPAddr.new('::ffff:0:0:0/96'), # IPv4-translated (SIIT, RFC 2765): ::ffff:0:127.0.0.1 would otherwise pass as public IPv6
+    IPAddr.new('fec0::/10'),       # Site-local (deprecated, RFC 3879)
+    IPAddr.new('5f00::/16'),       # Segment Routing SIDs (RFC 9602)
+    IPAddr.new('2001:2::/48'),     # Benchmarking (RFC 5180)
+    IPAddr.new('100:0:0:1::/64'),  # Dummy IPv6 prefix (RFC 9780)
+    # /GHOSTNODE
   ].freeze
 
   module_function

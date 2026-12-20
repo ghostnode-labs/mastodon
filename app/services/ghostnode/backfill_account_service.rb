@@ -8,8 +8,10 @@
 #   are used; boosts and non-public posts are ignored.
 # - Posts inside Status::REAL_TIME_WINDOW are skipped: those would be fanned out
 #   to feeds and could notify local users. The backfill only fills the history.
-# - Everything goes through FetchRemoteStatusService (signed fetch, size and
-#   host checks, Create activity processing without delivery).
+# - Everything goes through FetchRemoteStatusService (size and host checks, Create
+#   activity processing without delivery). Fetches are signed with the instance
+#   actor (Account.representative, the default of JsonLdHelper) - never with the key
+#   of a local user (GhostNode R2, 2026-12-20; plan 5a.3).
 class Ghostnode::BackfillAccountService < BaseService
   include JsonLdHelper
   include DomainControlHelper
@@ -24,7 +26,7 @@ class Ghostnode::BackfillAccountService < BaseService
     @account = account
     @request_id = "ghostnode-backfill-#{account.id}-#{Time.now.utc.to_i}"
 
-    items, = collection_items(account.outbox_url, max_pages: MAX_PAGES, max_items: limit, reference_uri: account.uri, on_behalf_of: local_follower)
+    items, = collection_items(account.outbox_url, max_pages: MAX_PAGES, max_items: limit, reference_uri: account.uri)
     return 0 if items.blank?
 
     imported = items.filter_map { |item| candidate_from(item) }.first(limit).count { |candidate| import(candidate) }
@@ -70,7 +72,6 @@ class Ghostnode::BackfillAccountService < BaseService
     status = ActivityPub::FetchRemoteStatusService.new.call(
       candidate[:uri],
       prefetched_body: embedded_body(candidate[:object]),
-      on_behalf_of: local_follower,
       expected_actor_uri: @account.uri,
       request_id: @request_id
     )
@@ -85,11 +86,5 @@ class Ghostnode::BackfillAccountService < BaseService
     return if object.nil?
 
     safe_prefetched_embed(@account, object, ActivityPub::TagManager::CONTEXT)
-  end
-
-  def local_follower
-    return @local_follower if defined?(@local_follower)
-
-    @local_follower = @account.followers.local.without_suspended.first
   end
 end

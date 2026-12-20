@@ -59,7 +59,7 @@ class Status < ApplicationRecord
     quote: { status: { account: [:account_stat, user: :role] } },
   ].freeze
 
-  MEDIA_ATTACHMENTS_LIMIT = 4
+  MEDIA_ATTACHMENTS_LIMIT = 10 # GhostNode fork (2026-12-20): 10 images per post instead of 4 (docs/upstream-patches.md, stage R2)
 
   rate_limit by: :account, family: :statuses
 

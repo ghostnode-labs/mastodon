@@ -101,7 +101,7 @@ class Item extends PureComponent {
       width = 100;
     }
 
-    if (size === 4 || (size === 3 && index > 0)) {
+    if (size >= 4 || (size === 3 && index > 0)) { // GhostNode fork (R2): size >= 4 instead of === 4 (up to 10 images)
       height = 50;
     }
 
@@ -311,6 +311,13 @@ class MediaGallery extends PureComponent {
       style.aspectRatio = `${this.props.media.getIn([0, 'meta', 'small', 'aspect'])}`;
     } else {
       style.aspectRatio = '3 / 2';
+    }
+
+    // GhostNode fork (R2): more than 4 images (up to 10) -> two columns, as many rows as needed
+    if (media.size > 4) {
+      const rows = Math.ceil(media.size / 2);
+      style.aspectRatio = `3 / ${rows}`;
+      style.gridTemplateRows = `repeat(${rows}, 1fr)`;
     }
 
     const size     = media.size;

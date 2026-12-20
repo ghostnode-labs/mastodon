@@ -85,6 +85,14 @@ RSpec.describe GhostnodeSso do
       expect(user.account.username).to eq 'loona_1'
     end
 
+    # GhostNode R2: user names are unique case-insensitively, a GhostID name differing only in case must not break sign-in
+    it 'adds a suffix when the name is taken in another letter case' do
+      Fabricate(:account, username: 'natsuki')
+      user = User.find_for_omniauth(auth_for(uid: '46', nickname: 'Natsuki'))
+
+      expect(user.account.username).to eq 'Natsuki_1'
+    end
+
     it 'signs an existing identity in without renaming it' do
       first = User.find_for_omniauth(auth_for(uid: '45', nickname: 'first'))
       again = User.find_for_omniauth(auth_for(uid: '45', nickname: 'renamed'))
