@@ -173,6 +173,21 @@ Modified upstream files:
 | `config/sidekiq.yml` | 2026-12-21 | One scheduler entry `ghostnode_club_reconcile` (every 30 minutes): safety net for missed `club.sync` messages |
 | `db/schema.rb` | 2026-12-21 | Tables `ghost_club_accounts`, `ghost_club_events` (additive migration below) |
 | `app/models/concerns/user/omniauthable.rb` | 2026-12-21 | (GhostNode block from 2026-12-07) GhostID names `club` / `club_*` fall back to the subject id: reserved for the club service accounts (no squatting or imitation) |
+## Stage R5a "Moderation" (2026-12-20)
+
+Rights come from the website (`GHOSTNODE_GATE=true`). Own code in `app/lib/ghostnode/**`, `app/models/ghostnode/**`, `app/controllers/ghostnode/**`,
+`app/workers/ghostnode/**`, `app/views/ghostnode/**`; the wiring (model guards, route, DomainBlock hook) is in `config/initializers/ghostnode_gate.rb`, so
+only the few upstream lines below changed.
+
+Modified upstream files (marked `GHOSTNODE` in the code):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `config/routes.rb` | 2026-12-20 | One line: `/sidekiq` and `/pghero` are mounted only when `Ghostnode::Gate.devops_allowed?` (local role AND the website says admin right now; fail closed, emergency accounts with 2FA excepted) |
+| `config/navigation.rb` | 2026-12-20 | One item "Server-Stufen" in the moderation menu, rendered only for viewers behind the gate (`ghostnode_adult_viewer?`) with `manage_federation` |
+| `app/models/report.rb` | 2026-12-20 | One enum entry `ghostnode_unmarked_sensitive: 9_000` (hook only; `Ghostnode::ReportCategory` lets only gate-passing local reporters use it, wording comes in R5b) |
+| `app/services/activitypub/process_account_service.rb` | 2026-12-20 | One line: `Ghostnode::DomainRule.rule_for` so a server of the separate list is suspended like a domain block (no row in `domain_blocks`) |
+| `db/schema.rb` | 2026-12-20 | Generated: tables `ghostnode_site_suspensions`, `ghostnode_adult_domains` |
 
 Added files (own code, AGPL-3.0-only):
 
@@ -190,3 +205,27 @@ Added files (own code, AGPL-3.0-only):
 | `spec/ghostnode/clubs_spec.rb` | 2026-12-21 | Account, posts, edits, removal, reconcile, SSRF, text neutralisation, actor/WebFinger/API/admin visibility, follow |
 | `spec/ghostnode/site_events_spec.rb` | 2026-12-21 | (R1b spec) `club.sync` starts the job, kill switch |
 | `spec/fixtures/ghostnode/sozapi_vectors.json` | 2026-12-21 | (R1b file) new vectors for `club.list`, `club.events`, `club.sync` (same file as on the website) |
+| `db/migrate/20261220120000_create_ghostnode_moderation_tables.rb` | 2026-12-20 | Additive tables (suspensions made for the website, separate server list) |
+| `app/lib/ghostnode/roles.rb` | 2026-12-20 | Mapping website rights to five managed UserRoles, sync at sign-in / `user.changed` / once a minute per moderator |
+| `app/lib/ghostnode/role_guard.rb` | 2026-12-20 | No manual roles for GhostID accounts, managed roles not editable, hint instead of the role forms |
+| `app/lib/ghostnode/account_jobs.rb` | 2026-12-20 | Cancels scheduled posts and imports (rows and Sidekiq jobs) of a banned or deleted account |
+| `app/lib/ghostnode/domain_rule.rb` | 2026-12-20 | `DomainBlock.suspend?/blocked?/reject_media?` also true for servers of the separate list |
+| `app/lib/ghostnode/adult_domains.rb` | 2026-12-20 | Add / remove a server of the separate list (audited, neutral) |
+| `app/lib/ghostnode/report_category.rb` | 2026-12-20 | Hook of the report category `ghostnode_unmarked_sensitive` |
+| `app/models/ghostnode/adult_domain.rb` | 2026-12-20 | Model of the separate server list (cached match incl. subdomains) |
+| `app/models/ghostnode/site_suspension.rb` | 2026-12-20 | Marks suspensions made because of the website's ban (only these are lifted again) |
+| `app/workers/ghostnode/account_state_worker.rb` | 2026-12-20 | After `user.changed`: role sync, ban (suspend), unban, deletion (with federated Delete) |
+| `app/workers/ghostnode/adult_domain_worker.rb` | 2026-12-20 | Suspends / un-suspends the accounts of a listed server |
+| `app/controllers/ghostnode/server_stages_controller.rb` | 2026-12-20 | `/admin/server_stages`: list only behind the gate (404 otherwise), adding by host for every federation moderator |
+| `app/views/ghostnode/server_stages/index.html.haml` | 2026-12-20 | The list page (never rendered without the gate) |
+| `config/locales/ghostnode.de.yml` | 2026-12-20 | German texts of R5a |
+| `config/locales/ghostnode.en.yml` | 2026-12-20 | English texts of R5a |
+| `spec/ghostnode/roles_spec.rb` | 2026-12-20 | Role mapping, sync, guards |
+| `spec/ghostnode/moderation_requests_spec.rb` | 2026-12-20 | Rights per admin area (API and web), `unknown` keeps sessions, `/sidekiq` and `/pghero` gate |
+| `spec/ghostnode/server_stages_spec.rb` | 2026-12-20 | Separate server list: invisible without the gate (HTML), effect like a suspension |
+| `spec/ghostnode/account_state_worker_spec.rb` | 2026-12-20 | Ban / unban / deletion, job cancelling |
+| `spec/ghostnode/report_category_spec.rb` | 2026-12-20 | Report category hook |
+
+Changed own files of R1b (same stage family): `app/lib/ghostnode/gate.rb` (precise areas via `perm.check`, `devops_allowed?`, explicit session-ending reasons,
+`user_state(cache:)`), `app/lib/ghostnode/site_events.rb` (queues `AccountStateWorker`), `config/initializers/ghostnode_gate.rb` (guards, routes, sign-in sync),
+`spec/support/ghostnode_site_helpers.rb`, `spec/ghostnode/gate_requests_spec.rb`.

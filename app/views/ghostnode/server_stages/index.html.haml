@@ -1,0 +1,33 @@
+-# SPDX-License-Identifier: AGPL-3.0-only
+-# SPDX-FileCopyrightText: 2026 GhostNode Labs
+- content_for :page_title do
+  = t('ghostnode.server_stages.title')
+
+%p= t('ghostnode.server_stages.description')
+
+= form_with url: ghostnode_server_stages_path, method: :post, class: 'simple_form' do |form|
+  .fields-group
+    = form.label :domain, t('ghostnode.server_stages.domain'), class: 'input'
+    = form.text_field :domain, required: true, maxlength: 253, autocomplete: 'off', placeholder: 'example.org'
+  .actions
+    = form.button t('ghostnode.server_stages.add'), type: :submit, class: 'button'
+
+%hr.spacer
+
+- if @domains.empty?
+  %p= t('ghostnode.server_stages.empty')
+- else
+  .table-wrapper
+    %table.table
+      %thead
+        %tr
+          %th= t('ghostnode.server_stages.domain')
+          %th= t('ghostnode.server_stages.added')
+          %th
+      %tbody
+        - @domains.each do |entry|
+          %tr
+            %td= entry.domain
+            %td= l(entry.created_at.to_date)
+            %td= button_to t('ghostnode.server_stages.remove'), ghostnode_server_stage_path(entry), method: :delete, class: 'button button--destructive', form: { data: { confirm: t('ghostnode.server_stages.confirm_remove') } }
+  = paginate @domains

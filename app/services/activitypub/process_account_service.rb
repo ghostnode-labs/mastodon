@@ -537,7 +537,7 @@ class ActivityPub::ProcessAccountService < BaseService
   def domain_block
     return @domain_block if defined?(@domain_block)
 
-    @domain_block = DomainBlock.rule_for(@domain)
+    @domain_block = Ghostnode::DomainRule.rule_for(@domain, DomainBlock.rule_for(@domain)) # GHOSTNODE: separate server list counts as suspended
   end
 
   def all_public_keys_changed?

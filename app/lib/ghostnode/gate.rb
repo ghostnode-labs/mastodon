@@ -30,12 +30,23 @@ module Ghostnode
     GATE_TTL_MAX = 15
     STATE_TTL = 5
     WRITE_MAX_AGE = 300
+    # Admin areas (stage R5a). Rights come from the website: social.moderate = reports and account actions (everything under
+    # admin/ that is not listed here), federation.moderate = FEDERATION_PREFIXES, system.manage / level admin = ADMIN_ONLY_PREFIXES.
+    # Admin passes every area.
     ADMIN_ONLY_PREFIXES = %w(
-      admin/settings admin/roles admin/webhooks admin/relays admin/email_domain_blocks admin/export_domain_allows
-      admin/export_domain_blocks admin/ip_blocks admin/software_updates admin/site_uploads admin/rules admin/announcements
-      admin/warning_presets admin/terms_of_service admin/fasp admin/instances/tags admin/trends admin/username_blocks
-      admin/ghostnode
+      admin/settings admin/roles admin/webhooks admin/email_domain_blocks admin/ip_blocks admin/canonical_email_blocks
+      admin/software_updates admin/site_uploads admin/rules admin/announcements admin/warning_presets admin/terms_of_service
+      admin/fasp admin/trends admin/username_blocks admin/custom_emojis admin/ghostnode
     ).freeze
+    FEDERATION_PREFIXES = %w(
+      admin/domain_blocks admin/domain_allows admin/export_domain_blocks admin/export_domain_allows admin/relays
+      admin/instances admin/moderation_subscriptions admin/moderation_suggestions admin/server_stages
+    ).freeze
+    MODERATION_AREAS = %w(moderate federation).freeze
+    ADMIN_CONTROLLER_ROOTS = %w(admin/ api/v1/admin/ api/v2/admin/ ghostnode/server_stages).freeze
+    # reasons that really end the sessions; 'unknown' (website could not tell, e.g. an error on its side) never does
+    END_SESSION_REASONS = %w(banned inactive no_access age).freeze
+    PERMS = %w(social.access social.moderate federation.moderate system.manage).freeze
     EXEMPT = { 'auth/sessions' => %w(destroy), 'auth/omniauth_callbacks' => :all, 'ghostnode/site_api' => :all }.freeze
     # local sign-up is closed while the gate is on (accounts come only from GhostID), also when OMNIAUTH_ONLY is not set
     SIGNUP = { 'auth/registrations' => %w(new create), 'api/v1/accounts' => %w(create) }.freeze
@@ -52,6 +63,7 @@ module Ghostnode
 
     included do
       before_action :ghostnode_gate!
+      helper_method :ghostnode_adult_viewer? if respond_to?(:helper_method)
     end
 
     class << self
@@ -172,6 +184,64 @@ module Ghostnode
         Result.new(false, 'unreachable', true)
       end
 
+      # Live check of one website permission (perm.check; moderation rights count only with 2FA on the website's side). Never raises.
+      def perm(sub, perm)
+        return Result.new(false, 'bad_request', false) unless SUB_RE.match?(sub.to_s) && PERMS.include?(perm.to_s)
+
+        key = "ghostnode:perm:#{epochs(sub).join(':')}:#{sub}:#{perm}"
+        cached = read_json(key)
+        return Result.new(cached['ok'] == true, cached['reason'].to_s, false) if cached && fresh?(cached, GATE_TTL_MAX)
+
+        answer = SiteApi.call('perm.check', { 'sub' => sub.to_s, 'perm' => perm.to_s })
+        ok = answer['ok'] == true
+        note_site_ok!
+        write_json(key, { 'ok' => ok, 'reason' => ok ? '' : 'forbidden', 'at' => now }, 60)
+        Result.new(ok, ok ? '' : 'forbidden', false)
+      rescue SiteApi::Error
+        Result.new(false, 'unreachable', true)
+      rescue
+        Result.new(false, 'unreachable', true)
+      end
+
+      # Gate for a request area: access | write | moderate (social.moderate) | federation (federation.moderate) | admin.
+      # moderate/federation need the website's "moderate" gate (access, 2FA, any moderation right) AND the exact right;
+      # system.manage (admin) passes every area. Unreachable website = Result(unreachable), never a pass.
+      def authorize_area(sub, area)
+        return check(sub, area) unless MODERATION_AREAS.include?(area)
+
+        base = check(sub, 'moderate')
+        if base.ok?
+          exact = perm(sub, area == 'federation' ? 'federation.moderate' : 'social.moderate')
+          return exact if exact.ok? || exact.unreachable
+        end
+        admin = check(sub, 'admin')
+        return admin if admin.ok? || admin.unreachable
+
+        base.ok? ? Result.new(false, 'forbidden', false) : base
+      end
+
+      # /sidekiq and /pghero (routes.rb): the local role must allow it AND the website must say admin right now.
+      # Fail closed when the website is unreachable - except for the emergency accounts (2FA), which pass audited.
+      def devops_allowed?(user)
+        return false unless user&.role&.can?(:view_devops)
+        return true unless enabled?
+
+        emergency = emergency_user?(user)
+        sub = sub_for(user)
+        if sub.nil?
+          audit_emergency(user, nil, 'devops', 'no_identity') if emergency
+          return emergency
+        end
+
+        result = check(sub, 'admin')
+        return true if result.ok?
+
+        audit_emergency(user, sub, 'devops', 'unreachable') if result.unreachable && emergency
+        result.unreachable && emergency
+      rescue
+        false
+      end
+
       # Writing is allowed on an answer that is at most 5 minutes old, and only while the website itself answered within 5 minutes.
       def stale_write_ok?(sub)
         good = read_json(last_good_key(sub))
@@ -179,11 +249,11 @@ module Ghostnode
       end
 
       # Account data of the website (for later stages), cached 30 s; nil if not available.
-      def user_state(sub)
+      def user_state(sub, cache: true)
         return nil unless SUB_RE.match?(sub.to_s)
 
         key = "ghostnode:user:#{epochs(sub).join(':')}:#{sub}"
-        cached = read_json(key)
+        cached = cache ? read_json(key) : nil
         return cached if cached && fresh?(cached, 30)
 
         answer = SiteApi.call('user.get', { 'sub' => sub.to_s })
@@ -226,13 +296,20 @@ module Ghostnode
         nil
       end
 
-      # Which area a request needs: admin/moderation controllers, writing or reading.
+      # Which area a request needs: admin / federation / moderation controllers, writing or reading.
       def area_for(controller_path, http_method)
-        if controller_path.start_with?('admin/', 'api/v1/admin/', 'api/v2/admin/')
-          path = controller_path.delete_prefix('api/v1/').delete_prefix('api/v2/')
-          return ADMIN_ONLY_PREFIXES.any? { |p| path == p || path.start_with?("#{p}/") } ? 'admin' : 'moderate'
+        if controller_path.start_with?(*ADMIN_CONTROLLER_ROOTS)
+          path = controller_path.sub(%r{\Aghostnode/server_stages}, 'admin/server_stages').delete_prefix('api/v1/').delete_prefix('api/v2/')
+          return 'admin' if prefix_match?(ADMIN_ONLY_PREFIXES, path)
+          return 'federation' if prefix_match?(FEDERATION_PREFIXES, path)
+
+          return 'moderate'
         end
         %w(GET HEAD OPTIONS).include?(http_method.to_s.upcase) ? 'access' : 'write'
+      end
+
+      def prefix_match?(prefixes, path)
+        prefixes.any? { |p| path == p || path.start_with?("#{p}/") }
       end
 
       def exempt?(controller_path, action)
@@ -315,13 +392,11 @@ module Ghostnode
         return ghostnode_gate_deny!(403, 'no_identity')
       end
 
-      result = if area == 'moderate'
-                 first = Ghostnode::Gate.check(sub, 'moderate')
-                 first.ok? ? first : Ghostnode::Gate.check(sub, 'admin')
-               else
-                 Ghostnode::Gate.check(sub, area)
-               end
-      return if result.ok?
+      result = Ghostnode::Gate.authorize_area(sub, area)
+      if result.ok?
+        Ghostnode::Roles.sync_lazily(user) if user.role_id.present? # a role that was taken away on the website ends here at the latest
+        return
+      end
       return if result.unreachable && area == 'access' # reading continues while the website is down
       return Ghostnode::Gate.audit_emergency(user, sub, area, 'unreachable') if result.unreachable && emergency
 
@@ -330,8 +405,15 @@ module Ghostnode
         return ghostnode_gate_deny!(503, 'unavailable')
       end
 
-      Ghostnode::SiteEvents.revoke_sessions(user) if %w(banned inactive no_access age unknown).include?(result.reason)
+      Ghostnode::SiteEvents.revoke_sessions(user) if Ghostnode::Gate::END_SESSION_REASONS.include?(result.reason)
       ghostnode_gate_deny!(403, result.reason)
+    end
+
+    # Viewer passes the one 18+ check point (fresh answer, once per request) - for views that show something only behind the gate
+    def ghostnode_adult_viewer?
+      return @ghostnode_adult_viewer if defined?(@ghostnode_adult_viewer)
+
+      @ghostnode_adult_viewer = current_user.present? && Ghostnode::Gate.adult?(current_user.account)
     end
 
     # the request is authenticated by an OAuth token (API clients, the web app's own token) and not by the session cookie;

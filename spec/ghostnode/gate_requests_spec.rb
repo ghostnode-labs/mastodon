@@ -92,7 +92,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
   end
 
   describe 'moderation and admin' do
-    let(:user) { ghostnode_user.tap { |u| u.update!(role: UserRole.find_by(name: 'Admin') || Fabricate(:user_role, name: 'Admin', permissions: UserRole::FLAGS[:administrator])) } }
+    let(:user) { give_role(ghostnode_user, UserRole.find_by(name: 'Admin') || Fabricate(:user_role, name: 'Admin', permissions: UserRole::FLAGS[:administrator])) }
 
     it 'needs the moderation or the admin gate' do
       stub_open_site(gates: { moderate: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 }, admin: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 } })
@@ -101,7 +101,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
     end
 
     it 'passes with the admin gate alone' do
-      stub_open_site(gates: { moderate: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 } })
+      stub_open_site(gates: { moderate: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 } }, user: { 'level' => 'admin' })
       get '/api/v1/admin/accounts', headers: headers
       expect(response).to have_http_status(200)
     end
@@ -183,7 +183,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
 
     it 'lets the emergency account (root list + local 2FA) in with password and 2FA while the website is down, also into admin, and audits it' do
       stub_request(:post, site_url).to_timeout
-      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      give_role(otp_user, UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
       ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: "7, #{otp_user.id}") do
         password_sign_in(otp_user)
         expect(response).to have_http_status(:redirect)
@@ -199,7 +199,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
     it 'lets the website decide for an emergency account with GhostID while the website answers' do
       stub_open_site(gates: { admin: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 } })
       Identity.create!(user: otp_user, provider: 'openid_connect', uid: '42')
-      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      give_role(otp_user, UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
       ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: otp_user.id.to_s) do
         password_sign_in(otp_user)
         get '/admin/settings/branding'
@@ -211,7 +211,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
 
     it 'lets an emergency account with GhostID into admin while the website is down (GhostID session), audited' do
       Identity.create!(user: otp_user, provider: 'openid_connect', uid: '42')
-      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      give_role(otp_user, UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
       stub_request(:post, site_url).to_timeout
       ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: otp_user.id.to_s) do
         allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
@@ -226,7 +226,7 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
 
     it 'gives nobody else the emergency pass while the website is down' do
       stub_request(:post, site_url).to_timeout
-      user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      give_role(user, UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
       allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
       sign_in user
       get '/admin/settings/branding'
