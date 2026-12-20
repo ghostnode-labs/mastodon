@@ -422,9 +422,7 @@ class UI extends PureComponent {
     }
   };
 
-  handleDonate = () => {
-    location.href = 'https://joinmastodon.org/sponsors#donate'
-  }
+  // GHOSTNODE fork (R3): upstream opened joinmastodon.org/sponsors from a hidden shortcut; removed (docs/branding.md)
 
   componentDidMount () {
     const { signedIn } = this.props.identity;
@@ -634,7 +632,6 @@ class UI extends PureComponent {
       goToBlocked: this.handleHotkeyGoToBlocked,
       goToMuted: this.handleHotkeyGoToMuted,
       goToRequests: this.handleHotkeyGoToRequests,
-      cheat: this.handleDonate,
     };
 
     const minimalShell = !this.props.identity.signedIn && landingPage === 'overview' && location.pathname.startsWith('/overview');

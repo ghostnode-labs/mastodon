@@ -26,8 +26,8 @@ export function rowSpan(height: number, gap: number, unit = ROW_UNIT): number {
 /** Default size of a feed child: articles are `m`, everything else is full width. */
 export function defaultSize(element: Element): CardSize {
   if (element.tagName !== 'ARTICLE') return 'xl';
-  // gaps in the timeline ("load more" placeholder) span the full width
-  return element.querySelector('.load-gap') ? 'xl' : 'm';
+  // gaps in the timeline and the "load more" / "new items" controls span the full width
+  return element.querySelector('.load-gap, .load-more') ? 'xl' : 'm';
 }
 
 function readGap(list: HTMLElement): number {

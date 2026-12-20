@@ -4,6 +4,7 @@ import { ImmutablePureComponent } from 'react-immutable-pure-component';
 import { connect } from 'react-redux';
 
 import { fetchServer } from 'mastodon/actions/server';
+import { GHOSTNODE_HELP_URL } from '@/ghostnode/links'; // GHOSTNODE fork
 import { domain } from 'mastodon/initial_state';
 import { NavigationFocusTarget } from '@/mastodon/components/navigation_focus_target';
 
@@ -68,7 +69,7 @@ class ClosedRegistrationsModal extends ImmutablePureComponent {
                 defaultMessage='Since Mastodon is decentralized, you can create an account on another server and still interact with this one.'
               />
             </p>
-            <a href='https://joinmastodon.org/servers' className='button button--block'><FormattedMessage id='closed_registrations_modal.find_another_server' defaultMessage='Find another server' /></a>
+            <a href={GHOSTNODE_HELP_URL} className='button button--block'><FormattedMessage id='closed_registrations_modal.find_another_server' defaultMessage='Find another server' /></a>
           </div>
         </div>
       </div>

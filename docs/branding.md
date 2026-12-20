@@ -48,8 +48,23 @@ the six elephant illustrations (now a neutral ghost); default avatar `missing.pn
 removed, own symbol); footer links to joinmastodon.org (apps, help, feedback) removed; footer line "GhostSozial v... - basiert auf Mastodon v...";
 default `site_title` and WebAuthn name "GhostSozial"; annual report ("Wrapstodon") off by default.
 
-Still open (R3 rest / R7): `friends-cropped.png`, `anniversary.svg`, `archetypes/**` and the `silkscreen-wrapstodon` name (annual report, feature is off);
-all mailer images and mail texts (`images/mailer*`, `user_mailer/*`); app store buttons and `application_helper.rb` store links; the remaining
-joinmastodon.org links (`about/index.jsx` "powered by", `closed_registrations_modal`, `direct_timeline`, `ui/index.jsx` donate shortcut,
-`shared/_web_app.html.haml`, `settings/verifications`); the product name inside `config/locales/*.yml` and `mastodon/locales/*.json`;
-`lib/assets/wordmark.*` and the PWA manifest check; the emoji-set decision (Twemoji attribution).
+## Status after stage R3, second slice (2026-12-20)
+
+Done: mails (logo, header/footer, welcome illustrations, soft tints, colours of `mailer.scss`, product name in layout and alt texts; the
+store buttons are gone, the apps step links to the neutral GhostNode apps page, `Ghostnode::Links`); `app_store_url_*` removed from
+`application_helper.rb`; PWA manifest without related Mastodon store apps; remaining joinmastodon.org links (about "powered by",
+`closed_registrations_modal`, `direct_timeline`, hidden donation shortcut in `ui/index.jsx`, `shared/_web_app.html.haml`, verification page)
+replaced; product name "GhostSozial" in `config/locales/{de,en,fr,ja}.yml` and `mastodon/locales/{de,en,fr,ja}.json` where our service is meant
+(kept: "Mastodon-Server/-Apps/-kompatibel" and the admin update/software texts, which name the software); `lib/assets/wordmark.*` own art; admin
+sidebar shows the own wordmark, the CSS wordmark trick is removed; Twemoji kept, attribution on the About page ("Emoji: Twemoji, CC BY 4.0,
+Twitter, Inc and other contributors"); About page notice "basiert auf dem Quellcode der Mastodon-Software ... nicht mit Mastodon GmbH verbunden".
+
+Footer line decision: **"GhostSozial v{ours} - basiert auf Mastodon v{upstream}"** stays (the policy allows "Mastodon" only as a truthful
+statement about the relationship, not as a second product name next to ours; a bare "GhostSozial v0.3.0 / Mastodon v5.0.4" pair would read like
+two products). The awkward line break is solved by keeping each half on one line (breaks only at the dash).
+
+Still open: the Tabler tile icons of `mailer-new/heading` and `welcome-icons` have a purple tile colour (icons are MIT, not a trade mark);
+`friends-cropped.png`, `anniversary.svg`, `archetypes/**`, `silkscreen-wrapstodon` (annual report, feature off); admin-only texts
+(software updates, Elasticsearch hints) and `docs.joinmastodon.org` links in the admin area still name Mastodon (they refer to the software);
+translations in other locales than de/en/fr/ja still say "Mastodon" as the service name; the exact URL of the GhostNode apps/help page
+(`GHOSTNODE_HELP_URL`/`GHOSTNODE_APPS_URL`, default `https://ghostnode-labs.dev/`).

@@ -22,6 +22,8 @@ import {
 } from 'mastodon/actions/conversations';
 import { connectDirectStream } from 'mastodon/actions/streaming';
 
+import { GHOSTNODE_HELP_URL } from '@/ghostnode/links'; // GHOSTNODE fork
+
 import { ConversationsList } from './components/conversations_list';
 
 const messages = defineMessages({
@@ -122,7 +124,7 @@ const DirectTimeline: React.FC<ColumnBase> = ({ columnId, multiColumn }) => {
                 defaultMessage='Messages are not end-to-end encrypted. Never share sensitive information, such as your phone number or banking details, on Mastodon.'
               />{' '}
               <a
-                href='https://docs.joinmastodon.org/user/posting/#private'
+                href={GHOSTNODE_HELP_URL}
                 rel='noreferrer'
                 target='_blank'
               >

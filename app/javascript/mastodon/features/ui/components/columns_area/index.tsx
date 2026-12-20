@@ -8,6 +8,11 @@ import { MobileNavigation } from '@/mastodon/features/navigation_panel/mobile_na
 import { useScrollSensor } from '@/mastodon/hooks/useScrollSensor';
 import { useStorageState } from '@/mastodon/hooks/useStorage';
 import { useIdentity } from '@/mastodon/identity_context';
+import {
+  GhostAside,
+  GhostAsideShowButton,
+  useGhostAside,
+} from '@/ghostnode/components/aside'; // GhostNode fork: optional right sidebar
 import { Footer } from 'mastodon/features/custom_homepage/components/footer';
 
 import { useBreakpoint } from '../../hooks/useBreakpoint';
@@ -24,7 +29,7 @@ export const ColumnsArea: React.FC<{
 }> = ({ children, minimalShell, singleColumn, ref }) => {
   const isMobile = useBreakpoint('openable');
 
-  const { accountId } = useIdentity();
+  const { accountId, signedIn } = useIdentity();
   const shouldFocusToggleButtonRef = useRef(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useStorageState<boolean>(
     `navigation-sidebar-collapsed${singleColumn ? '' : '-multi-column'}`,
@@ -37,6 +42,16 @@ export const ColumnsArea: React.FC<{
   }, [isSidebarCollapsed, setIsSidebarCollapsed]);
 
   const multiColScrollSensor = useScrollSensor();
+  // GhostNode fork (R3): optional right sidebar (trends, notifications) in the single-column layout
+  const ghostAside = useGhostAside(isSidebarCollapsed);
+  const { setVisible: setAsideVisible } = ghostAside;
+  const showGhostAside = signedIn && !isMobile && ghostAside.visible;
+  const hideAside = useCallback(() => {
+    setAsideVisible(false);
+  }, [setAsideVisible]);
+  const showAside = useCallback(() => {
+    setAsideVisible(true);
+  }, [setAsideVisible]);
 
   if (minimalShell) {
     return (
@@ -57,6 +72,7 @@ export const ColumnsArea: React.FC<{
         ref={ref}
         className={classes.root}
         data-collapsed={isSidebarCollapsed}
+        data-gn-aside={showGhostAside ? 'on' : 'off'} // GhostNode fork
       >
         <div className={classes.navigationWrapper}>
           <NavigationPanel
@@ -68,6 +84,14 @@ export const ColumnsArea: React.FC<{
         {isMobile ? <MobileNavigation /> : <ComposeButton />}
 
         <main className={classes.main}>{children}</main>
+        {/* GhostNode fork (R3): right sidebar, only next to the left bar (not on phones) */}
+        {signedIn &&
+          !isMobile &&
+          (ghostAside.visible ? (
+            <GhostAside onHide={hideAside} />
+          ) : (
+            <GhostAsideShowButton onShow={showAside} />
+          ))}
       </div>
     );
   }

@@ -3,6 +3,8 @@ import { PureComponent } from 'react';
 
 import { defineMessages, FormattedMessage } from 'react-intl';
 
+import { AboutCredits, AboutNotice } from '@/ghostnode/components/about_notice'; // GHOSTNODE fork
+
 import classNames from 'classnames';
 import { Helmet } from '@unhead/react/helmet';
 
@@ -102,7 +104,8 @@ class About extends PureComponent {
               srcSet={Object.keys(server.item?.thumbnail.versions ?? {}).map((key) => `${server.item?.thumbnail.versions && server.item.thumbnail.versions[key]} ${key.replace('@', '')}`).join(', ')}
               className='about__header__hero'
             />
-            <p><FormattedMessage id='about.powered_by' defaultMessage='Decentralized social media powered by {mastodon}' values={{ mastodon: <a href='https://joinmastodon.org' className='about__mail' target='_blank' rel='noopener'>Mastodon</a> }} /></p>
+            {/* GHOSTNODE fork (R3): no "powered by Mastodon" / joinmastodon.org (docs/branding.md) */}
+            <AboutNotice />
           </div>
 
           <div className='about__meta'>
@@ -183,6 +186,7 @@ class About extends PureComponent {
 
           <div className='about__footer'>
             <p><FormattedMessage id='about.disclaimer' defaultMessage='Mastodon is free, open-source software, and a trademark of Mastodon GmbH.' /></p>
+            <AboutCredits />
           </div>
         </div>
 

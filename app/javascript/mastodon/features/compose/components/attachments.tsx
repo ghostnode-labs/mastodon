@@ -4,6 +4,7 @@ import { FormattedMessage } from 'react-intl';
 
 import classNames from 'classnames';
 
+import { ManyImagesNote } from '@/ghostnode/components/many_images_note'; // GHOSTNODE fork
 import { changeComposeSensitivity } from '@/mastodon/actions/compose';
 import { Button } from '@/mastodon/components/button';
 import { StatusImageGrid } from '@/mastodon/components/status/image';
@@ -62,6 +63,7 @@ const ComposeMediaAttachments: React.FC = () => {
   }
 
   return (
+    <>
     <StatusImageGrid
       count={totalAttachments}
       className={classNames(
@@ -113,5 +115,8 @@ const ComposeMediaAttachments: React.FC = () => {
         </div>
       )}
     </StatusImageGrid>
+    {/* GHOSTNODE fork (R3): other servers cut the gallery at 4 images */}
+    <ManyImagesNote count={totalAttachments} />
+    </>
   );
 };

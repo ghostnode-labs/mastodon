@@ -34,6 +34,10 @@ describe('GhostNode masonry', () => {
     const gap = document.createElement('article');
     gap.innerHTML = '<button class="load-more load-gap"></button>';
     expect(defaultSize(gap)).toBe('xl');
+
+    const more = document.createElement('article');
+    more.innerHTML = '<button class="load-more"></button>';
+    expect(defaultSize(more)).toBe('xl');
   });
 
   it('sets size and span on a card and keeps an explicit size', () => {

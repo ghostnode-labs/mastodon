@@ -28,4 +28,6 @@
 // GhostNode fork: GhostNode look (same tokens as ghostnode-labs.dev) + native role marks
 @use 'ghostnode/theme';
 @use 'ghostnode/role_marks';
+@use 'ghostnode/aside'; // R3: optional right sidebar
 @use 'ghostnode/layout'; // R3: full width, 4-column grid, dialogs between the sidebars
+@use 'ghostnode/adminpages'; // R3: settings/admin full width, forms as cards

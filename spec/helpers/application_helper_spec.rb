@@ -121,8 +121,8 @@ RSpec.describe ApplicationHelper do
         allow(Setting).to receive(:[]).with('registrations_mode').and_return 'none'
       end
 
-      it 'redirects to joinmastodon site' do
-        expect(helper.available_sign_up_url).to match(/joinmastodon.org/)
+      it 'points to the GhostNode site (no joinmastodon.org)' do
+        expect(helper.available_sign_up_url).to eq(Ghostnode::Links.home)
       end
     end
 
@@ -133,8 +133,8 @@ RSpec.describe ApplicationHelper do
         end
       end
 
-      it 'redirects to joinmastodon site' do
-        expect(helper.available_sign_up_url).to match(/joinmastodon.org/)
+      it 'points to the GhostNode site (no joinmastodon.org)' do
+        expect(helper.available_sign_up_url).to eq(Ghostnode::Links.home)
       end
     end
 

@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: AGPL-3.0-only – Copyright © GhostNode Labs */
+
+/* Einstellungen und Administration (Rails-Seiten im Layout „admin“), Etappe R3: volle Breite neben der Navigation,
+ * Formulare lesbar als Karten im Raster (Gruppen = sz-m, Überschriften/Aktionen = volle Breite). Eigene Regeln,
+ * überschreiben nur die Breitenbegrenzung des Upstream-Layouts (Hauptspalte 600 px + 288 px Navigation). */
+
+@media screen and (width >= 891px) {
+  .admin-wrapper {
+    grid-template-columns: 288px minmax(0, 1fr);
+
+    .content-wrapper {
+      grid-column: 2;
+      max-width: none;
+      container: gn-admin / inline-size;
+    }
+  }
+}
+
+/* Formulare: Gruppen als Karten in Spalten (laufen ohne Lücken von oben nach unten; Überschriften, Hinweise und
+ * Aktionen gehen über die volle Breite). Schmal: eine Spalte. */
+.admin-wrapper .content > form.simple_form {
+  --gn-form-cols: 1;
+
+  column-count: var(--gn-form-cols);
+  column-gap: var(--gn-gap, 16px);
+  max-width: none;
+
+  > * {
+    column-span: all;
+    margin-top: var(--gn-gap, 16px); /* Abstand nach den Spalten (Ränder am Spaltenende werden sonst abgeschnitten) */
+  }
+
+  > .fields-group,
+  > .fields-row,
+  > fieldset {
+    column-span: none;
+    break-inside: avoid;
+    box-sizing: border-box;
+    margin: 0 0 var(--gn-gap, 16px);
+    padding: 16px;
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border-primary);
+    border-radius: var(--gn-card-radius, 14px);
+  }
+}
+
+@container gn-admin (width >= 760px) {
+  .admin-wrapper .content > form.simple_form {
+    --gn-form-cols: 2;
+  }
+}
+
+/* breite Tabellen, Statistik und Listen nutzen die volle Breite */
+.admin-wrapper .content .table-wrapper,
+.admin-wrapper .content table,
+.admin-wrapper .content .dashboard {
+  max-width: none;
+}
+
+/* Seitenleiste der Verwaltung: Symbol + Name „GhostSozial“ */
+.admin-wrapper .sidebar > a > .logo--wordmark {
+  display: block;
+  width: auto;
+  height: 32px;
+  margin: 12px 16px;
+  color: var(--color-text-primary);
+}

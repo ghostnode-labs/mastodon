@@ -49,9 +49,9 @@ const files = {
     scaled(130, 130, 1),
   ),
   'app/javascript/images/logo-symbol-wordmark.svg': svg(
-    261,
+    290,
     66,
-    '0 0 261 66',
+    '0 0 290 66',
     `<g transform="translate(1 1) scale(1)">${ghost()}</g>` +
       `<text x="72" y="45" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="800" fill="currentColor">Ghost<tspan fill="${CYAN}">Sozial</tspan></text>`,
   ),

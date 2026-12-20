@@ -25,7 +25,7 @@ export const FooterLinks: React.FC<{
     : undefined;
 
   return (
-    <div className={classes.root}>
+    <div className={classes.root} data-ghostnode-footer=''>
       <section>
         <h2 className={classes.heading}>{title ?? domain}</h2>
         <ul className={classes.list}>

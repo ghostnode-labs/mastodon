@@ -6,6 +6,7 @@
   z-index: 199;
   inset: 0;
   inset-inline-start: var(--gn-sidebar-w); // GhostNode fork (R3): dialog layer between the sidebars
+  inset-inline-end: var(--gn-aside-offset);
   background-color: var(--color-bg-overlay);
   opacity: 1;
   transition: opacity 200ms ease-in-out;
@@ -38,7 +39,11 @@
 .composer {
   &[data-fullscreen='false'] {
     max-width: 500px;
-    inset-inline-end: calc(50% - var(--gn-sidebar-w) / 2); // GhostNode fork (R3): centred between the sidebars
+
+    // GhostNode fork (R3): centred between the sidebars
+    inset-inline-end: calc(
+      50% - (var(--gn-sidebar-w) - var(--gn-aside-offset)) / 2
+    );
     inset-block-end: 50%;
     transform: translate(50%, 50%);
 

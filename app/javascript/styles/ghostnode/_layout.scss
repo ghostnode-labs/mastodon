@@ -17,6 +17,7 @@ $gn-feed: ".item-list[role='feed']:not(.account-gallery__container)";
   --gn-gap: 16px;
   --gn-card-radius: 14px;
   --gn-sidebar-w: 0px;
+  --gn-aside-offset: 0px; /* Breite der rechten Leiste, wenn sichtbar (siehe _aside.scss) */
 }
 
 /* Breite der linken Leiste für Fenster (Modals), damit sie zwischen den Leisten liegen: Leiste | Fenster | rechts frei */
@@ -122,6 +123,33 @@ $gn-feed: ".item-list[role='feed']:not(.account-gallery__container)";
   border-bottom: 0;
 }
 
+/* Lücken („Mehr laden“) und „neue Beiträge“: schmale Leisten über die volle Breite (xl), keine Kartenrahmen.
+ * Die Zeitleiste verpackt jedes Element in ein <article>; eine Lücke bekommt daher den Rahmen der Karte nicht. */
+#{$gn-feed} > article:has(> .load-gap),
+#{$gn-feed} > article:has(> .load-more) {
+  grid-column: 1 / -1;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+#{$gn-feed} .load-more,
+#{$gn-feed} .load-gap {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 16px;
+  color: var(--color-text-brand);
+  background: transparent;
+  border: 1px dashed var(--color-border-brand-soft);
+  border-radius: 999px;
+
+  &:is(button):hover {
+    background: var(--color-bg-brand-softest);
+  }
+}
+
 /* Mediengalerie (Profil → Medien): Kacheln, eine Spalte je Kachel, quadratisch */
 .account-gallery__container {
   --gn-cols: 2;
@@ -159,19 +187,43 @@ $gn-feed: ".item-list[role='feed']:not(.account-gallery__container)";
 .modal-root__overlay,
 .modal-root__container {
   inset-inline-start: var(--gn-sidebar-w);
+  inset-inline-end: var(--gn-aside-offset);
 }
 
 .modal-root__container {
-  width: calc(100% - var(--gn-sidebar-w));
-  max-width: calc(100vw - var(--gn-sidebar-w));
+  width: calc(100% - var(--gn-sidebar-w) - var(--gn-aside-offset));
+  max-width: calc(100vw - var(--gn-sidebar-w) - var(--gn-aside-offset));
 }
 
 .modal-root__modal {
-  max-width: calc(100vw - var(--gn-sidebar-w));
+  max-width: calc(100vw - var(--gn-sidebar-w) - var(--gn-aside-offset));
 }
 
 @media (prefers-reduced-motion: reduce) {
   .modal-root__overlay {
     transition: none;
   }
+}
+
+/* ---- Langtext-Seiten (Datenschutz, Bedingungen): Karte über die volle Breite, Text auf lesbare Zeilenlänge begrenzt */
+.scrollable.scrollable.privacy-policy {
+  box-sizing: border-box;
+  margin: var(--gn-gap);
+  padding: clamp(16px, 3vw, 32px);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--gn-card-radius);
+  overflow: visible;
+
+  > * {
+    max-width: 72ch;
+    margin-inline: auto;
+  }
+}
+
+/* Fußzeile der linken Leiste: Links mit Trefferfläche ≥ 28 px (Apple-HIG-Grundsatz) */
+[data-ghostnode-footer] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
 }

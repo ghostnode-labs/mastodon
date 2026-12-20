@@ -351,7 +351,8 @@ class ScrollableList extends PureComponent {
           {prepend}
 
           <ItemList className={className}>
-            {loadPending}
+            {/* GHOSTNODE fork (R3): controls inside role=feed sit in an <article> (ARIA: feed children must be articles) */}
+            {loadPending && <article className='gn-feed-control'>{loadPending}</article>}
 
             {Children.map(this.props.children, (child, index) => (
               <IOArticleContainerWrapper
@@ -372,7 +373,7 @@ class ScrollableList extends PureComponent {
               </IOArticleContainerWrapper>
             ))}
 
-            {loadMore}
+            {loadMore && <article className='gn-feed-control'>{loadMore}</article>}
 
             {!hasMore && append}
           </ItemList>

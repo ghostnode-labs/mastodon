@@ -1,7 +1,7 @@
 @use '../fonts/inter-mailer';
 
 body {
-  accent-color: #6364ff;
+  accent-color: #07688a;
   overflow-wrap: anywhere;
   margin: 0;
   background-color: #f3f2f5;
@@ -46,7 +46,7 @@ table + p {
   min-width: 280px;
   font-family: Inter, 'Lucida Grande', sans-serif;
   overflow-wrap: anywhere;
-  color: #17063b;
+  color: #0b121b;
   background-color: #f3f2f5;
 }
 
@@ -147,13 +147,13 @@ table + p {
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
-  color: #17063b;
+  color: #0b121b;
 }
 
 .email-account-handle {
   font-size: 14px;
   line-height: 20px;
-  color: #746a89;
+  color: #4a586d;
 }
 
 .email-account-stats-table {
@@ -161,12 +161,12 @@ table + p {
     padding-right: 16px;
     font-size: 14px;
     line-height: 20px;
-    color: #746a89;
+    color: #4a586d;
   }
 
   b {
     font-weight: 600;
-    color: #17063b;
+    color: #0b121b;
   }
 
   span {
@@ -184,7 +184,7 @@ table + p {
   p,
   ul,
   ol {
-    color: #17063b;
+    color: #0b121b;
     font-size: 14px;
     line-height: 20px;
 
@@ -193,11 +193,11 @@ table + p {
     }
 
     a:not([class]) {
-      color: #6364ff;
+      color: #07688a;
       text-decoration: none;
 
       &:hover {
-        color: #563acc !important;
+        color: #055470 !important;
       }
     }
   }
@@ -266,7 +266,7 @@ table + p {
 // Header
 .email-header-td {
   padding: 16px 32px;
-  background-color: #1b001f;
+  background-color: #0b121b;
   background-image: url('../../images/mailer-new/common/header-bg-start.png');
   background-position: left top;
   background-repeat: repeat;
@@ -397,7 +397,7 @@ table + p {
   overflow: hidden;
   text-overflow: ellipsis;
   word-break: break-all;
-  color: #17063b;
+  color: #0b121b;
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
@@ -409,7 +409,7 @@ table + p {
 
 .email-header-card-description {
   margin-bottom: 12px;
-  color: #746a89;
+  color: #4a586d;
   font-size: 12px;
   line-height: 16px;
   max-height: 32px;
@@ -429,7 +429,7 @@ table + p {
 
 .email-header-after-inside-div {
   height: 30px;
-  background-color: #1b001f;
+  background-color: #0b121b;
 }
 
 // Body content
@@ -458,14 +458,14 @@ table + p {
   & > p {
     font-size: 14px;
     line-height: 20px;
-    color: #17063b;
+    color: #0b121b;
 
     a {
-      color: #6364ff;
+      color: #07688a;
       text-decoration: none;
 
       &:hover {
-        color: #563acc !important;
+        color: #055470 !important;
       }
     }
   }
@@ -474,7 +474,7 @@ table + p {
 // Texts
 .email-h2 {
   margin-bottom: 4px;
-  color: #17063b;
+  color: #0b121b;
   font-size: 18px;
   font-weight: 600;
   line-height: 28px;
@@ -482,14 +482,14 @@ table + p {
 
 .email-h-sub {
   margin-bottom: 16px;
-  color: #746a89;
+  color: #4a586d;
   font-size: 14px;
   line-height: 16px;
 }
 
 .email-p {
   margin-bottom: 16px;
-  color: #746a89;
+  color: #4a586d;
   font-size: 14px;
   font-weight: 400;
   line-height: 20px;
@@ -527,7 +527,7 @@ table + p {
   max-width: 100%;
   border-collapse: separate;
   border-radius: 8px;
-  background-color: #6364ff;
+  background-color: #07688a;
 }
 
 .email-btn-td {
@@ -594,26 +594,26 @@ table + p {
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;
-  color: #17063b;
+  color: #0b121b;
 }
 
 .email-status-header-handle {
   font-size: 14px;
   line-height: 20px;
-  color: #746a89;
+  color: #4a586d;
 }
 
 .email-quote-header-name {
   font-size: 14px;
   font-weight: 600;
   line-height: 18px;
-  color: #17063b;
+  color: #0b121b;
 }
 
 .email-quote-header-handle {
   font-size: 13px;
   line-height: 18px;
-  color: #746a89;
+  color: #4a586d;
 }
 
 .email-status-content {
@@ -621,7 +621,7 @@ table + p {
 }
 
 .email-status-spoiler {
-  color: #746a89;
+  color: #4a586d;
   font-style: italic;
   margin-bottom: 8px;
 }
@@ -635,17 +635,17 @@ table + p {
     font-size: 14px;
     line-height: 20px;
     margin-bottom: 20px;
-    color: #17063b;
+    color: #0b121b;
     white-space: pre-wrap;
     unicode-bidi: plaintext;
   }
 
   a {
-    color: #6364ff;
+    color: #07688a;
     text-decoration: none;
 
     &:hover {
-      color: #563acc !important;
+      color: #055470 !important;
     }
   }
 
@@ -669,18 +669,18 @@ table + p {
   margin-top: 16px;
   font-size: 14px;
   line-height: 20px;
-  color: #17063b;
+  color: #0b121b;
 
   img {
     border-radius: 8px;
   }
 
   a {
-    color: #6364ff;
+    color: #07688a;
     text-decoration: none;
 
     &:hover {
-      color: #563acc !important;
+      color: #055470 !important;
     }
   }
 }
@@ -689,21 +689,21 @@ table + p {
   margin-top: 16px;
   font-size: 12px;
   line-height: 16px;
-  color: #746a89;
+  color: #4a586d;
 
   a {
-    color: #746a89;
+    color: #4a586d;
   }
 
   a:hover {
-    color: #746a89 !important;
+    color: #4a586d !important;
     text-decoration: underline !important;
   }
 }
 
 // Purple frame for emphasis
 .email-frame-table {
-  background-color: #efefff;
+  background-color: #eaf6f9;
   border-radius: 8px;
 }
 
@@ -724,7 +724,7 @@ table + p {
 // Banner item
 .email-banner-table {
   border-radius: 12px;
-  background-color: #1b001f;
+  background-color: #0b121b;
   background-image: url('../../images/mailer-new/common/header-bg-start.png');
   background-position: left top;
   background-repeat: repeat;
@@ -770,7 +770,7 @@ table + p {
   border-radius: 12px;
   border-width: 1px;
   border-style: solid;
-  border-color: #efefff;
+  border-color: #eaf6f9;
   background-color: #fff;
 }
 
@@ -812,20 +812,20 @@ table + p {
 .email-checklist-text-td {
   h3 {
     margin: 0 0 4px;
-    color: #17063b;
+    color: #0b121b;
     font-size: 14px;
     font-weight: 600;
     line-height: 16.8px;
 
     .email-checklist-checked & {
-      color: #746a89;
+      color: #4a586d;
       text-decoration: line-through;
     }
   }
 
   p {
     margin: 0 0 12px;
-    color: #746a89;
+    color: #4a586d;
     font-size: 14px;
     line-height: 16.8px;
   }
@@ -867,13 +867,13 @@ table + p {
 }
 
 .email-link-with-arrow {
-  color: #6364ff;
+  color: #07688a;
   font-size: 14px;
   font-weight: 600;
   line-height: 16.8px;
 
   &:hover {
-    color: #563acc !important;
+    color: #055470 !important;
   }
 
   span {
@@ -884,7 +884,7 @@ table + p {
 
 .email-column-action-td {
   padding: 24px 0;
-  color: #6364ff;
+  color: #07688a;
   font-size: 14px;
   font-weight: 600;
   line-height: 16.8px;
@@ -922,14 +922,14 @@ table + p {
   vertical-align: top;
 
   h3 {
-    color: #17063b;
+    color: #0b121b;
     font-size: 14px;
     font-weight: 600;
     line-height: 20px;
   }
 
   p {
-    color: #746a89;
+    color: #4a586d;
     font-size: 12px;
     font-weight: 400;
     line-height: 16px;
@@ -962,14 +962,14 @@ table + p {
   }
 
   h3 {
-    color: #17063b;
+    color: #0b121b;
     font-size: 14px;
     font-weight: 600;
     line-height: 20px;
   }
 
   p {
-    color: #746a89;
+    color: #4a586d;
     font-size: 12px;
     font-weight: 400;
     line-height: 16px;

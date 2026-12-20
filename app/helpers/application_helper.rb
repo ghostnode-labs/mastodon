@@ -36,7 +36,7 @@ module ApplicationHelper
 
   def available_sign_up_url
     if closed_registrations? || omniauth_only?
-      'https://joinmastodon.org/'
+      Ghostnode::Links.home # GHOSTNODE fork (R3): no joinmastodon.org
     else
       ENV.fetch('SSO_ACCOUNT_SIGN_UP', new_user_registration_url)
     end
@@ -292,12 +292,9 @@ module ApplicationHelper
     I18n.t 'user_mailer.welcome.hashtags_recent_count', people: number_with_delimiter(people), count: people
   end
 
-  def app_store_url_ios
-    'https://apps.apple.com/app/mastodon-for-iphone-and-ipad/id1571998974'
-  end
-
-  def app_store_url_android
-    'https://play.google.com/store/apps/details?id=org.joinmastodon.android'
+  # GHOSTNODE fork (R3): no store buttons for the Mastodon apps; one neutral apps page (docs/branding.md)
+  def apps_url
+    Ghostnode::Links.apps
   end
 
   def within_authorization_flow?

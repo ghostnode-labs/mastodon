@@ -11,6 +11,11 @@
     --sidebar-width: var(--main-navigation-width-collapsed);
   }
 
+  // GhostNode fork (R3): right sidebar switched on (see ghostnode/components/aside.tsx)
+  &[data-gn-aside='on'] {
+    --gn-aside-width: var(--gn-aside-w, 320px);
+  }
+
   // This grid definition is shared with the composer
   --columns-area-grid-columns: var(--sidebar-width) minmax(0, 1fr)
     var(--gn-aside-width); // GhostNode fork

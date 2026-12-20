@@ -115,6 +115,8 @@ export const AccountHeader: React.FC<{
               rel='noopener'
               target='_blank'
               onClick={handleOpenAvatar}
+              // GHOSTNODE fork (R3): accessible name even without an avatar description
+              aria-label={account.avatar_description || account.acct}
             >
               <Avatar
                 className={classes.avatar}

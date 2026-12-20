@@ -310,3 +310,51 @@ Full width between the sidebars, 4-column masonry, own GhostNode placeholder art
 | `spec/ghostnode/version_spec.rb` | 2026-12-20 | R3: Spec for the product version and the initial state field |
 | `spec/requests/api/v1/instance_spec.rb` | 2026-12-20 | R3: Spec follows the new default `site_title` GhostSozial |
 | `GHOSTNODE.md` | 2026-12-20 | R3: change table row "Layout (R3)" |
+| `app/helpers/branding_helper.rb` | 2026-12-20 | R3: Logo alt/title "GhostSozial" instead of "Mastodon" |
+| `app/javascript/mastodon/features/about/index.jsx` | 2026-12-20 | R3: "powered by Mastodon" removed; truthful notice (based on the source code, no affiliation) and Twemoji attribution (CC BY 4.0) |
+| `app/javascript/mastodon/features/closed_registrations_modal/index.jsx` | 2026-12-20 | R3: Link to the GhostNode help page instead of joinmastodon.org/servers |
+| `app/javascript/mastodon/features/compose/components/attachments.tsx` | 2026-12-20 | R3: Note when more than 4 images are attached (other servers show at most 4) |
+| `app/javascript/mastodon/features/direct_timeline/index.tsx` | 2026-12-20 | R3: "Learn more" link to the GhostNode help page instead of docs.joinmastodon.org |
+| `app/javascript/mastodon/features/ui/components/columns_area/index.tsx` | 2026-12-20 | R3: Optional right sidebar (trends, latest notifications) with show/hide setting |
+| `app/javascript/mastodon/features/ui/index.jsx` | 2026-12-20 | R3: Hidden donation shortcut (joinmastodon.org/sponsors) removed |
+| `app/javascript/styles/entrypoints/mailer.scss` | 2026-12-20 | R3: Mail colours (purple accent, dark header, soft tint) replaced by the GhostNode palette |
+| `app/serializers/manifest_serializer.rb` | 2026-12-20 | R3: PWA manifest without related Mastodon store apps (`prefer_related_applications` false) |
+| `app/views/application/mailer/_checklist.html.haml` | 2026-12-20 | R3: Apps step shows a neutral apps link instead of the store buttons |
+| `app/views/layouts/admin.html.haml` | 2026-12-20 | R3: Admin/settings sidebar shows symbol + name (wordmark) instead of the bare icon |
+| `app/views/layouts/mailer.html.haml` | 2026-12-20 | R3: Mail title and logo alt text "GhostSozial", button hover colour |
+| `app/views/settings/verifications/show.html.haml` | 2026-12-20 | R3: Verification link text is the site title instead of "Mastodon" |
+| `app/views/shared/_web_app.html.haml` | 2026-12-20 | R3: noscript logo alt "GhostSozial" and apps link to the GhostNode apps page |
+| `app/views/user_mailer/welcome.text.erb` | 2026-12-20 | R3: Apps step names the neutral apps link instead of the store links |
+| `config/locales/fr.yml` | 2026-12-20 | R3: same as de.yml |
+| `config/locales/ja.yml` | 2026-12-20 | R3: same as de.yml |
+| `app/javascript/images/mailer-new/common/header-bg-end.png` | 2026-12-20 | R3: Mail header wave in the GhostNode palette (own art, `build_mailer_assets.mjs`) |
+| `app/javascript/images/mailer-new/common/header-bg-start.png` | 2026-12-20 | R3: Mail header background in the GhostNode palette (own art) |
+| `app/javascript/images/mailer-new/common/logo-footer.png` | 2026-12-20 | R3: Mail footer logo (own symbol) |
+| `app/javascript/images/mailer-new/common/logo-header.png` | 2026-12-20 | R3: Mail header logo (own symbol + name) |
+| `app/javascript/images/mailer-new/welcome/feature_audience.png` | 2026-12-20 | R3: Welcome mail illustration (own art instead of app screenshot with the Mastodon logo) |
+| `app/javascript/images/mailer-new/welcome/feature_control.png` | 2026-12-20 | R3: same |
+| `app/javascript/images/mailer-new/welcome/feature_creativity.png` | 2026-12-20 | R3: same |
+| `app/javascript/images/mailer-new/welcome/feature_moderation.png` | 2026-12-20 | R3: same |
+| `app/javascript/images/mailer-new/welcome/purple-extra-soft-spacer.png` | 2026-12-20 | R3: Soft tint in the GhostNode palette (file name kept) |
+| `app/javascript/images/mailer-new/welcome/purple-extra-soft-wave.png` | 2026-12-20 | R3: same |
+| `app/javascript/images/mailer/logo.png` | 2026-12-20 | R3: Legacy mail logo (own symbol) |
+| `app/javascript/images/mailer/wordmark.png` | 2026-12-20 | R3: Legacy mail wordmark (own) |
+| `lib/assets/wordmark.dark.png` | 2026-12-20 | R3: Wordmark "GhostSozial" (own art) for the branding rake task |
+| `lib/assets/wordmark.light.png` | 2026-12-20 | R3: same |
+| `app/javascript/images/mailer-new/store-icons/btn-app-store.png` | 2026-12-20 | R3: Deleted (store button of the Mastodon apps) |
+| `app/javascript/images/mailer-new/store-icons/btn-google-play.png` | 2026-12-20 | R3: Deleted (store button of the Mastodon apps) |
+| `app/javascript/ghostnode/brand/build_mailer_assets.mjs` | 2026-12-20 | R3: Generator of the mail and wordmark art (own drawing) |
+| `app/javascript/ghostnode/components/about_notice.tsx` | 2026-12-20 | R3: About page texts (based-on notice, source link, Twemoji attribution) |
+| `app/javascript/ghostnode/components/aside.tsx` | 2026-12-20 | R3: Optional right sidebar (trends, latest notifications) and its show/hide setting |
+| `app/javascript/ghostnode/components/aside.test.ts` | 2026-12-20 | R3: Test for the sidebar default and the user setting |
+| `app/javascript/ghostnode/components/many_images_note.tsx` | 2026-12-20 | R3: Note for more than 4 images in the composer |
+| `app/javascript/ghostnode/components/many_images_note.test.tsx` | 2026-12-20 | R3: Test for the note |
+| `app/javascript/ghostnode/links.ts` | 2026-12-20 | R3: Central links replacing the joinmastodon.org links (front end) |
+| `app/lib/ghostnode/links.rb` | 2026-12-20 | R3: Same links for Ruby (helpers, mails), overridable by environment |
+| `app/javascript/styles/ghostnode/_adminpages.scss` | 2026-12-20 | R3: Settings/admin pages full width, forms as cards in columns |
+| `app/javascript/styles/ghostnode/_aside.scss` | 2026-12-20 | R3: Styles of the right sidebar and the composer note |
+| `spec/ghostnode/branding_spec.rb` | 2026-12-20 | R3: Spec for links, manifest and welcome mail without joinmastodon.org / store links |
+| `spec/helpers/application_helper_spec.rb` | 2026-12-20 | R3: Spec follows the new sign-up URL for closed registrations |
+| `app/javascript/mastodon/components/account_header/index.tsx` | 2026-12-20 | R3: Avatar link gets an accessible name (axe `link-name`) |
+| `app/javascript/mastodon/features/navigation_panel/footer_links.tsx` | 2026-12-20 | R3: `data-ghostnode-footer` marker for larger link hit targets |
+| `app/javascript/mastodon/components/scrollable_list/index.jsx` | 2026-12-20 | R3: "load more" and "new items" controls inside the feed sit in an `<article>` (axe `aria-required-children`) |
