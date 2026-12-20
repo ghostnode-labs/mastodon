@@ -29,8 +29,9 @@ module Ghostnode
         Status.column_names.include?('adult_mark')
       end
 
+      # Fail closed: once the column exists, only an explicit false counts as "not marked" (nil = unknown = marked).
       def adult_marked?(status)
-        adult_column? && status.adult_mark == true
+        adult_column? && status.adult_mark != false
       end
 
       # Posts for public grids (Discover) as a scope. Never: sensitive, content warning, 18+ mark, private/unlisted/direct.
@@ -39,7 +40,7 @@ module Ghostnode
           .where(sensitive: false, spoiler_text: '')
           .where(reblog_of_id: nil)
           .where(id: media_status_ids)
-        scope = scope.where(adult_mark: [false, nil]) if adult_column?
+        scope = scope.where(adult_mark: false) if adult_column? # fail closed: NULL (unknown) stays out
         scope
       end
 

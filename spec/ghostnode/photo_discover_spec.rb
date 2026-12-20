@@ -51,12 +51,46 @@ RSpec.describe 'GhostNode Discover photo grid', type: :request do
     expect(Ghostnode::Photos.adult_marked?(ok)).to be false
 
     allow(Ghostnode::Photos).to receive(:adult_column?).and_return(true)
-    expect(Ghostnode::Photos.discover_scope.to_sql).to include('"adult_mark"')
+    sql = Ghostnode::Photos.discover_scope.to_sql
+    expect(sql).to include('"statuses"."adult_mark" = FALSE')
+    expect(sql).to_not include('adult_mark" IS NULL') # fail closed: an unknown mark is never treated as "not 18+"
 
     marked = photo
     marked.define_singleton_method(:adult_mark) { true }
     expect(Ghostnode::Photos.adult_marked?(marked)).to be true
     expect(Ghostnode::Photos.federable?(marked)).to be false
+
+    unknown = photo
+    unknown.define_singleton_method(:adult_mark) { nil }
+    expect(Ghostnode::Photos.adult_marked?(unknown)).to be true
+    expect(Ghostnode::Photos.federable?(unknown)).to be false
+
+    clean = photo
+    clean.define_singleton_method(:adult_mark) { false }
+    expect(Ghostnode::Photos.federable?(clean)).to be true
+  end
+
+  it 'leaves out accounts that are not discoverable (false or never chosen) and accounts with forced sensitive media' do
+    ok = photo
+    photo(account: Fabricate(:account, discoverable: false))
+    photo(account: Fabricate(:account, discoverable: nil))
+    photo(account: Fabricate(:account, sensitized_at: Time.zone.now))
+    expect(discover).to eq [ok.id.to_s]
+  end
+
+  it 'respects mutes of the viewer and blocks by the author' do
+    ok = photo
+    muted = Fabricate(:account)
+    blocker = Fabricate(:account)
+    hidden_muted = photo(account: muted)
+    hidden_blocker = photo(account: blocker)
+    user = Fabricate(:user)
+    user.account.mute!(muted)
+    blocker.block!(user.account)
+    token = Fabricate(:accessible_access_token, resource_owner_id: user.id, scopes: 'read')
+    ids = discover({ 'Authorization' => "Bearer #{token.token}" })
+    expect(ids).to eq [ok.id.to_s]
+    expect(ids).to_not include(hidden_muted.id.to_s, hidden_blocker.id.to_s)
   end
 
   it 'skips remote posts and posts of suspended or silenced accounts' do
