@@ -838,6 +838,7 @@
   "footer.terms_of_service_short": "Bedingungen",
   "form_error.blank": "Feld darf nicht leer sein.",
   "form_field.optional": "(optional)",
+  "ghostnode.footer.version": "GhostSozial v{ours} – basiert auf Mastodon v{upstream}",
   "hashtag.browse": "Beiträge mit #{hashtag} suchen",
   "hashtag.browse_from_account": "Beiträge von @{name} mit #{hashtag} suchen",
   "hashtag.column_header.tag_mode.all": "und {additional}",

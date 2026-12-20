@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { Globals } from '@react-spring/web';
 
+import { startGhostnodeLayout } from '@/ghostnode/layout'; // GhostNode fork: full-width masonry
 import * as perf from '@/mastodon/utils/performance';
 import { setupBrowserNotifications } from 'mastodon/actions/notifications';
 import Mastodon from 'mastodon/containers/mastodon';
@@ -40,6 +41,7 @@ function main() {
       </StrictMode>,
     );
     store.dispatch(setupBrowserNotifications());
+    startGhostnodeLayout(); // GhostNode fork
 
     if (
       me &&

@@ -231,3 +231,82 @@ Added files (own code, AGPL-3.0-only):
 Changed own files of R1b (same stage family): `app/lib/ghostnode/gate.rb` (precise areas via `perm.check`, `devops_allowed?`, explicit session-ending reasons,
 `user_state(cache:)`), `app/lib/ghostnode/site_events.rb` (queues `AccountStateWorker`), `config/initializers/ghostnode_gate.rb` (guards, routes, sign-in sync),
 `spec/support/ghostnode_site_helpers.rb`, `spec/ghostnode/gate_requests_spec.rb`.
+## Stage R3 "Layout full width" (2026-12-20)
+
+Full width between the sidebars, 4-column masonry, own GhostNode placeholder art instead of Mastodon logos/mascot/icons, footer version line.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/javascript/mastodon/main.tsx` | 2026-12-20 | R3: Starts the full-width masonry layout (`startGhostnodeLayout`) |
+| `app/javascript/styles/application.scss` | 2026-12-20 | R3: Imports `ghostnode/layout` |
+| `app/javascript/mastodon/features/ui/components/columns_area/styles.module.scss` | 2026-12-20 | R3: Content uses the full width between the sidebars (grid `sidebar | 1fr | optional right sidebar`, no 600px column) |
+| `app/javascript/mastodon/features/compose/trigger.module.scss` | 2026-12-20 | R3: Composer dialog and its backdrop sit between the sidebars (`--gn-sidebar-w`) |
+| `app/javascript/mastodon/features/navigation_panel/header.tsx` | 2026-12-20 | R3: Own GhostSozial symbol instead of "powered by Mastodon" |
+| `app/javascript/mastodon/features/navigation_panel/footer_links.tsx` | 2026-12-20 | R3: Footer version line "GhostSozial v... - basiert auf Mastodon v..."; joinmastodon.org links (apps, help, feedback) removed |
+| `app/javascript/mastodon/features/ui/components/link_footer.tsx` | 2026-12-20 | R3: Same version line and no joinmastodon.org links in the classic footer |
+| `app/javascript/mastodon/components/logo.tsx` | 2026-12-20 | R3: Accessible name of the logos "GhostSozial" |
+| `app/javascript/mastodon/initial_state.ts` | 2026-12-20 | R3: `ghostnodeVersion` from the initial state meta |
+| `app/serializers/initial_state_serializer.rb` | 2026-12-20 | R3: Meta field `ghostnode_version` |
+| `app/javascript/mastodon/locales/de.json` | 2026-12-20 | R3: Key `ghostnode.footer.version` |
+| `app/javascript/mastodon/locales/en.json` | 2026-12-20 | R3: Key `ghostnode.footer.version` |
+| `app/javascript/mastodon/locales/fr.json` | 2026-12-20 | R3: Key `ghostnode.footer.version` |
+| `app/javascript/mastodon/locales/ja.json` | 2026-12-20 | R3: Key `ghostnode.footer.version` |
+| `config/settings.yml` | 2026-12-20 | R3: Default `site_title` GhostSozial; annual report ("Wrapstodon") off by default |
+| `config/initializers/webauthn.rb` | 2026-12-20 | R3: Relying-party display name "GhostSozial" |
+| `public/500.html` | 2026-12-20 | R3: Title and picture text "GhostSozial" |
+| `app/javascript/icons/android-chrome-144x144.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-192x192.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-256x256.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-36x36.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-384x384.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-48x48.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-512x512.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-72x72.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/android-chrome-96x96.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-1024x1024.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-114x114.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-120x120.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-144x144.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-152x152.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-167x167.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-180x180.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-57x57.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-60x60.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-72x72.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/apple-touch-icon-76x76.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/favicon-16x16.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/favicon-32x32.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/icons/favicon-48x48.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
+| `app/javascript/images/logo.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
+| `app/javascript/images/logo-symbol-icon.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
+| `app/javascript/images/logo-symbol-wordmark.svg` | 2026-12-20 | R3: Replaced by symbol + "GhostSozial" |
+| `app/javascript/images/app-icon.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
+| `app/javascript/images/elephant_ui.svg` | 2026-12-20 | R3: Mascot replaced by a neutral ghost illustration (same size) |
+| `app/javascript/images/elephant_ui_conversation.svg` | 2026-12-20 | R3: same |
+| `app/javascript/images/elephant_ui_disappointed.svg` | 2026-12-20 | R3: same |
+| `app/javascript/images/elephant_ui_greeting.svg` | 2026-12-20 | R3: same |
+| `app/javascript/images/elephant_ui_plane.svg` | 2026-12-20 | R3: same |
+| `app/javascript/images/elephant_ui_working.svg` | 2026-12-20 | R3: same |
+| `app/javascript/images/preview.png` | 2026-12-20 | R3: Open Graph preview image replaced (own) |
+| `public/badge.png` | 2026-12-20 | R3: Notification badge replaced |
+| `public/loading.png` | 2026-12-20 | R3: Replaced |
+| `public/loading.gif` | 2026-12-20 | R3: Replaced (static) |
+| `public/oops.png` | 2026-12-20 | R3: Error picture replaced |
+| `public/oops.gif` | 2026-12-20 | R3: Error picture replaced (static) |
+| `public/web-push-icon_expand.png` | 2026-12-20 | R3: Push action icon replaced |
+| `public/web-push-icon_favourite.png` | 2026-12-20 | R3: Push action icon replaced |
+| `public/web-push-icon_reblog.png` | 2026-12-20 | R3: Push action icon replaced |
+| `public/avatars/original/missing.png` | 2026-12-20 | R3: Default avatar replaced by the ghost symbol |
+| `public/sounds/boop.mp3` | 2026-12-20 | R3: Notification sound replaced by an own synthesized two-tone beep (ffmpeg `sine`) |
+| `public/sounds/boop.ogg` | 2026-12-20 | R3: same |
+| `app/lib/ghostnode/version.rb` | 2026-12-20 | R3: Product version of GhostSozial (independent of the Mastodon base version) |
+| `app/javascript/ghostnode/layout/masonry.ts` | 2026-12-20 | R3: Masonry for feeds (fixed row unit + measured span), media tab excluded |
+| `app/javascript/ghostnode/layout/masonry.test.ts` | 2026-12-20 | R3: Test for the masonry |
+| `app/javascript/ghostnode/layout/index.ts` | 2026-12-20 | R3: Entry point of the layout code |
+| `app/javascript/ghostnode/components/version_line.tsx` | 2026-12-20 | R3: Footer version line component |
+| `app/javascript/ghostnode/components/version_line.test.tsx` | 2026-12-20 | R3: Test for the version line |
+| `app/javascript/ghostnode/brand/build_assets.mjs` | 2026-12-20 | R3: Generator of the placeholder art (SVG/PNG, own drawing) |
+| `app/javascript/styles/ghostnode/_layout.scss` | 2026-12-20 | R3: Full-width layout: 4-column grid (2 narrow, 1 phone), cards s/m/l/xl, media tiles, dialogs between the sidebars |
+| `spec/ghostnode/version_spec.rb` | 2026-12-20 | R3: Spec for the product version and the initial state field |
+| `spec/requests/api/v1/instance_spec.rb` | 2026-12-20 | R3: Spec follows the new default `site_title` GhostSozial |
+| `GHOSTNODE.md` | 2026-12-20 | R3: change table row "Layout (R3)" |

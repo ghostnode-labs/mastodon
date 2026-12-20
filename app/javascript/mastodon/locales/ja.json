@@ -640,6 +640,7 @@
   "footer.status": "ステータス",
   "footer.terms_of_service": "サービス利用規約",
   "form_field.optional": "(省略可能)",
+  "ghostnode.footer.version": "GhostSozial v{ours} – Mastodon v{upstream} をベースにしています",
   "hashtag.browse": "#{hashtag}が付いた投稿を閲覧する",
   "hashtag.browse_from_account": "#{hashtag}が付いた{name}の投稿を閲覧する",
   "hashtag.column_header.tag_mode.all": "と{additional}",

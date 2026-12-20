@@ -2,11 +2,12 @@ import { FormattedMessage } from 'react-intl';
 
 import { NavLink } from 'react-router-dom';
 
+// GhostNode fork: version line "GhostSozial v… – based on Mastodon v…" instead of "Mastodon v…"
+import { VersionLine } from '@/ghostnode/components/version_line';
 import {
   statusPageUrl,
   termsOfServiceEnabled,
   profile_directory as canViewProfileDirectory,
-  version,
   source_url,
   title,
   domain,
@@ -82,44 +83,17 @@ export const FooterLinks: React.FC<{
         </ul>
       </section>
 
+      {/* GhostNode fork: GhostSozial version line; links to joinmastodon.org (apps, help, feedback) removed (docs/branding.md) */}
       <section>
-        <h2 className={classes.heading}>{`Mastodon v${version}`}</h2>
+        <h2 className={classes.heading}>
+          <VersionLine />
+        </h2>
         <ul className={classes.list}>
           <li>
             <a href={source_url} rel='noopener' target='_blank'>
               <FormattedMessage
                 id='footer.source_code'
                 defaultMessage='Source Code'
-              />
-            </a>
-          </li>
-          <li>
-            <a
-              href='https://joinmastodon.org/apps'
-              target='_blank'
-              rel='noopener'
-            >
-              <FormattedMessage id='footer.apps' defaultMessage='Apps' />
-            </a>
-          </li>
-          <li>
-            <a
-              href='https://help.joinmastodon.org/'
-              target='_blank'
-              rel='noopener'
-            >
-              <FormattedMessage id='footer.help' defaultMessage='Help' />
-            </a>
-          </li>
-          <li>
-            <a
-              href='https://community.joinmastodon.org/'
-              target='_blank'
-              rel='noopener'
-            >
-              <FormattedMessage
-                id='footer.feedback'
-                defaultMessage='Feedback'
               />
             </a>
           </li>

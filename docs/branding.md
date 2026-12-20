@@ -38,3 +38,18 @@ and the owner rule "no Mastodon/Pixelfed logos, mascots, names or emoji sets in 
 
 Not branding: default avatars/headers `public/avatars/original/missing.png`, `public/headers/original/missing.png` (check the look in R3),
 Material Symbols and the fonts (third-party licences, see `REUSE.toml`).
+
+## Status after stage R3, first slice (2026-12-20)
+
+Done (placeholders are own art, generator `app/javascript/ghostnode/brand/build_assets.mjs`):
+logo, symbol, wordmark and app icon SVGs; all browser/app icons (`app/javascript/icons/*`); notification badge and web push icons;
+the six elephant illustrations (now a neutral ghost); default avatar `missing.png`; error and loading pictures (`oops.*`, `loading.*`,
+`public/500.html`); Open Graph preview image; notification sound `boop.*` (own synthesized tone); sidebar header ("powered by Mastodon"
+removed, own symbol); footer links to joinmastodon.org (apps, help, feedback) removed; footer line "GhostSozial v... - basiert auf Mastodon v...";
+default `site_title` and WebAuthn name "GhostSozial"; annual report ("Wrapstodon") off by default.
+
+Still open (R3 rest / R7): `friends-cropped.png`, `anniversary.svg`, `archetypes/**` and the `silkscreen-wrapstodon` name (annual report, feature is off);
+all mailer images and mail texts (`images/mailer*`, `user_mailer/*`); app store buttons and `application_helper.rb` store links; the remaining
+joinmastodon.org links (`about/index.jsx` "powered by", `closed_registrations_modal`, `direct_timeline`, `ui/index.jsx` donate shortcut,
+`shared/_web_app.html.haml`, `settings/verifications`); the product name inside `config/locales/*.yml` and `mastodon/locales/*.json`;
+`lib/assets/wordmark.*` and the PWA manifest check; the emoji-set decision (Twemoji attribution).

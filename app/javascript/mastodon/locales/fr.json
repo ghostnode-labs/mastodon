@@ -838,6 +838,7 @@
   "footer.terms_of_service_short": "Conditions générales d'utilisation",
   "form_error.blank": "Le champ ne peut pas être vide.",
   "form_field.optional": "(facultatif)",
+  "ghostnode.footer.version": "GhostSozial v{ours} – basé sur Mastodon v{upstream}",
   "hashtag.browse": "Parcourir les messages dans #{hashtag}",
   "hashtag.browse_from_account": "Parcourir les messages de @{name} dans #{hashtag}",
   "hashtag.column_header.tag_mode.all": "et {additional}",

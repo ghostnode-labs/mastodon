@@ -1,7 +1,10 @@
 @use '@/styles/mastodon/variables' as *;
 
 .root {
-  --main-column-max-width: 600px;
+  // GhostNode fork (R3): content uses the full width between the sidebars; right track = optional
+  // right sidebar (--gn-aside-width, 0 by default). Upstream: 600px main column.
+  --main-column-max-width: none;
+  --gn-aside-width: 0px;
   --sidebar-width: var(--main-navigation-width);
 
   &[data-collapsed='true'] {
@@ -9,8 +12,8 @@
   }
 
   // This grid definition is shared with the composer
-  --columns-area-grid-columns: minmax(var(--sidebar-width), 1fr)
-    minmax(0, var(--main-column-max-width)) minmax(0, 1fr);
+  --columns-area-grid-columns: var(--sidebar-width) minmax(0, 1fr)
+    var(--gn-aside-width); // GhostNode fork
 
   display: flex;
   flex-direction: column;
