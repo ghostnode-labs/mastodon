@@ -4,6 +4,7 @@ import { defineMessages, FormattedMessage } from 'react-intl';
 
 import ImmutablePropTypes from 'react-immutable-proptypes';
 import { ImmutablePureComponent } from 'react-immutable-pure-component';
+import { connect } from 'react-redux';
 
 import { AvatarOverlay } from 'mastodon/components/avatar_overlay';
 import { injectIntl } from '@/mastodon/components/intl';
@@ -12,7 +13,6 @@ import { RelativeTimestamp } from 'mastodon/components/relative_timestamp';
 // This needs to be kept in sync with app/models/report.rb
 const messages = defineMessages({
   openReport: { id: 'report_notification.open', defaultMessage: 'Open report' },
-  ghostnode_unmarked_sensitive: { id: 'ghostnode.adult.report_reason', defaultMessage: 'Not marked as 18+' }, // GHOSTNODE (R5b)
   other: { id: 'report_notification.categories.other', defaultMessage: 'Other' },
   spam: { id: 'report_notification.categories.spam', defaultMessage: 'Spam' },
   legal: { id: 'report_notification.categories.legal', defaultMessage: 'Legal' },
@@ -25,11 +25,12 @@ class Report extends ImmutablePureComponent {
     account: ImmutablePropTypes.record.isRequired,
     report: ImmutablePropTypes.map.isRequired,
     hidden: PropTypes.bool,
+    ghostnodeReportLabel: PropTypes.string,
     intl: PropTypes.object.isRequired,
   };
 
   render () {
-    const { intl, hidden, report, account } = this.props;
+    const { intl, hidden, report, account, ghostnodeReportLabel } = this.props;
 
     if (!report) {
       return null;
@@ -53,7 +54,7 @@ class Report extends ImmutablePureComponent {
           <div>
             <RelativeTimestamp timestamp={report.get('created_at')} long /> · <FormattedMessage id='report_notification.attached_statuses' defaultMessage='{count, plural, one {# post} other {# posts}} attached' values={{ count: report.get('status_ids').size }} />
             <br />
-            <strong>{intl.formatMessage(messages[report.get('category')])}</strong>
+            <strong>{messages[report.get('category')] ? intl.formatMessage(messages[report.get('category')]) : (ghostnodeReportLabel || intl.formatMessage(messages.other))}</strong>{/* GHOSTNODE (R5b): own category, wording from the server */}
           </div>
 
           <div className='notification__report__actions'>
@@ -66,4 +67,9 @@ class Report extends ImmutablePureComponent {
 
 }
 
-export default injectIntl(Report);
+// GHOSTNODE (R5b): the wording of the own report category comes from the server (meta, only behind the gate)
+const mapStateToProps = state => ({
+  ghostnodeReportLabel: state.getIn(['meta', 'ghostnode_adult', 'report_reason']),
+});
+
+export default connect(mapStateToProps)(injectIntl(Report));

@@ -120,6 +120,13 @@ module Ghostnode
       self.sensitive = true if adult_mark
     end
 
+    # the optional discovery providers (FASP) got the address when the post was published: tell them it is gone (address only)
+    def ghostnode_retract_from_fasp
+      return unless Mastodon::Feature.fasp_enabled? && uri.present? && account_indexable? && public_visibility?
+
+      Fasp::AnnounceContentLifecycleEventWorker.perform_async(uri, 'delete')
+    end
+
     def ghostnode_mark_needs_gate
       errors.add(:adult_mark, :invalid) unless Ghostnode::Gate.adult?(account)
     end
@@ -131,6 +138,7 @@ module Ghostnode
           account&.decrement_count!(:statuses_count) unless direct_visibility?
           thread&.decrement_count!(:replies_count) if in_reply_to_id.present? && distributable?
           Ghostnode::AdultMark.retract(self)
+          ghostnode_retract_from_fasp
           reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }
         else
           account&.increment_count!(:statuses_count, status_created_at: created_at) unless direct_visibility?

@@ -268,7 +268,8 @@ class NotifyService < BaseService
   end
 
   def push_to_streaming_api!
-    redis.publish("timeline:#{@recipient.id}:notifications", { event: :notification, payload: InlineRenderer.render(@notification, @recipient, :notification) }.to_json)
+    payload = Ghostnode::AdultView.as_viewer(@recipient) { InlineRenderer.render(@notification, @recipient, :notification) } # GHOSTNODE (R5b): rendered as the recipient sees it
+    redis.publish("timeline:#{@recipient.id}:notifications", { event: :notification, payload: payload }.to_json)
   end
 
   def subscribed_to_streaming_api?

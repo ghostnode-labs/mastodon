@@ -336,8 +336,10 @@ module Ghostnode
 
       # Requests that never show marked posts, whoever asks (stage R5b, Ghostnode::AdultView): federation (ActivityPub), feeds (RSS/Atom),
       # OEmbed, and every other answer that is not a normal web page or a client-API call (any other JSON/XML).
-      def adult_closed_request?(controller_path, request)
+      def adult_closed_request?(controller_path, request, action = nil)
         return true if controller_path.start_with?('activitypub/', 'well_known/', 'api/o_embed', 'api/v1/streaming')
+        # embeds live on other sites and their answer is cached publicly (StatusesController#embed: expires_in public) - never open
+        return true if controller_path == 'statuses' && action.to_s == 'embed'
         return false if controller_path.start_with?('api/')
 
         !request.format.html?
@@ -445,7 +447,7 @@ module Ghostnode
     # Stage R5b: tells the one reading check point (Ghostnode::AdultView) who is asking. Lazy: the website is asked only when a
     # Status query is built, and only once per request. Federation, feeds and OEmbed are closed whatever the session says.
     def ghostnode_adult_view!
-      if Ghostnode::Gate.adult_closed_request?(controller_path, request)
+      if Ghostnode::Gate.adult_closed_request?(controller_path, request, action_name)
         Ghostnode::AdultView.close!
       else
         Ghostnode::AdultView.open_for!(-> { current_user&.account })

@@ -473,7 +473,7 @@ Modified upstream files (marked `GHOSTNODE (R5b)` in the code):
 | `app/controllers/api/v1/statuses_controller.rb` | 2026-12-21 | Permit and pass `adult_mark` (create, update) |
 | `app/policies/status_policy.rb` | 2026-12-21 | `show?` false for a marked post when the viewer is closed (defence in depth) |
 | `app/models/notification.rb` | 2026-12-21 | `without_suspended` also merges `Ghostnode::AdultNotifications.visible` (listings and lookups of notifications) |
-| `app/services/notify_service.rb` | 2026-12-21 | No notification about a marked post unless the recipient passes the gate right now |
+| `app/services/notify_service.rb` | 2026-12-21 | No notification about a marked post unless the recipient passes the gate right now; the streaming payload is rendered as the recipient sees it (`AdultView.as_viewer`, Opus review) |
 | `app/workers/push_update_worker.rb` | 2026-12-21 | No streaming events (updates, public / hashtag streams, deletes) for marked posts |
 | `app/services/fan_out_on_write_service.rb` | 2026-12-21 | No streaming events (updates, public / hashtag streams, deletes) for marked posts |
 | `app/services/remove_status_service.rb` | 2026-12-21 | No streaming events (updates, public / hashtag streams, deletes) for marked posts |
@@ -485,20 +485,18 @@ Modified upstream files (marked `GHOSTNODE (R5b)` in the code):
 | `app/chewy/public_statuses_index.rb` | 2026-12-21 | `delete_if` marked: a post that gets marked leaves the public index |
 | `app/serializers/rest/status_serializer.rb` | 2026-12-21 | Attribute `adult_mark`, only present when true |
 | `app/serializers/rest/credential_account_serializer.rb` | 2026-12-21 | Key `ghostnode_adult` (source / meta), only present for people behind the gate |
-| `app/serializers/initial_state_serializer.rb` | 2026-12-21 | Key `ghostnode_adult` (source / meta), only present for people behind the gate |
-| `app/javascript/mastodon/actions/compose.js` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/reducers/compose.js` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/features/compose/components/footer.tsx` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/features/compose/components/hints.tsx` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/features/compose/styles.module.scss` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/api_types/statuses.ts` | 2026-12-21 | Compose switch and the question "Is this 18+?" (only with the meta key), sent as `adult_mark` |
-| `app/javascript/mastodon/features/report/category.jsx` | 2026-12-21 | Report reason "Not marked as 18+" only with the meta key / only when the server sends that category |
-| `app/javascript/mastodon/components/admin/ReportReasonSelector.jsx` | 2026-12-21 | Report reason "Not marked as 18+" only with the meta key / only when the server sends that category |
-| `app/javascript/mastodon/features/notifications/components/report.jsx` | 2026-12-21 | Report reason "Not marked as 18+" only with the meta key / only when the server sends that category |
-| `app/javascript/mastodon/locales/en.json` | 2026-12-21 | Four neutral labels (`ghostnode.adult.*`) |
-| `app/javascript/mastodon/locales/de.json` | 2026-12-21 | Four neutral labels (`ghostnode.adult.*`) |
-| `app/javascript/mastodon/locales/fr.json` | 2026-12-21 | Four neutral labels (`ghostnode.adult.*`) |
-| `app/javascript/mastodon/locales/ja.json` | 2026-12-21 | Four neutral labels (`ghostnode.adult.*`) |
+| `app/serializers/initial_state_serializer.rb` | 2026-12-21 | Key `ghostnode_adult` in the meta with the wording of switch / question / report reason (`Ghostnode::AdultTexts`), only present for people behind the gate |
+| `app/javascript/mastodon/actions/compose.js` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/reducers/compose.js` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/features/compose/components/footer.tsx` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/features/compose/components/hints.tsx` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/features/compose/styles.module.scss` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/api_types/statuses.ts` | 2026-12-21 | Compose switch and question (only with the meta key; wording from the server meta, nothing in the bundle), sent as `adult_mark` |
+| `app/javascript/mastodon/features/report/category.jsx` | 2026-12-21 | Own report reason only with the meta key / only when the server sends that category; wording from the server (meta or admin prop), nothing in the bundle |
+| `app/javascript/mastodon/components/admin/ReportReasonSelector.jsx` | 2026-12-21 | Own report reason only with the meta key / only when the server sends that category; wording from the server (meta or admin prop), nothing in the bundle |
+| `app/views/admin/reports/show.html.haml` | 2026-12-21 | Opus review: prop `ghostnode_label` (wording of the own report reason) only when the reader sees that category |
+| `app/services/webhook_service.rb` | 2026-12-21 | Opus review: the webhook body is rendered closed (`AdultView.closed`) - no marked post in `report.*` payloads |
+| `app/javascript/mastodon/features/notifications/components/report.jsx` | 2026-12-21 | Own report reason only with the meta key / only when the server sends that category; wording from the server (meta or admin prop), nothing in the bundle |
 
 Added files (own code, AGPL-3.0-only):
 
@@ -530,12 +528,19 @@ Added files (own code, AGPL-3.0-only):
 | `app/lib/ghostnode/adult_trends.rb` | 2026-12-21 | Trends ignore marked posts (prepended to `Trends::Tags/Links/Statuses`) |
 | `app/lib/ghostnode/internal_peers.rb` | 2026-12-21 | Neutral, empty mounting point `internal_peers` (default: no peers) |
 | `config/initializers/ghostnode_adult.rb` | 2026-12-21 | Middleware + prepends |
-| `config/locales/ghostnode.fr.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`) |
-| `config/locales/ghostnode.ja.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`) |
-| `ghostnode.de.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`) |
-| `ghostnode.en.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`) |
+| `app/lib/ghostnode/adult_texts.rb` | 2026-12-21 | Opus review: wording of switch, question and report reason from the server, only behind the gate (never in the public JS locale files) |
+| `app/policies/nil_class_policy.rb` | 2026-12-21 | Opus review: a hidden associated record (`authorize nil`) is denied = 404 instead of an error page |
+| `spec/ghostnode/adult_review_spec.rb` | 2026-12-21 | Opus review: embeds, polls/media, webhooks, oversized bodies, albums, wording, streaming of report notifications |
+| `config/locales/ghostnode.fr.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.ja.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.de.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.en.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
 | `spec/ghostnode/adult_leak_spec.rb` | 2026-12-21 | Leak tests (no gate, logged out, website down, panic, open gate), writing, inheritance, outgoing federation |
 | `spec/ghostnode/adult_mark_spec.rb` | 2026-12-21 | Leak tests (no gate, logged out, website down, panic, open gate), writing, inheritance, outgoing federation |
 
-Changed own files: `app/lib/ghostnode/gate.rb` (`ghostnode_adult_view!` first before_action, `adult_closed_request?`), `app/lib/ghostnode/report_category.rb`
-(`category` reader shows "other" without the gate; the validation uses the raw value).
+Changed own files: `app/lib/ghostnode/gate.rb` (`ghostnode_adult_view!` first before_action, `adult_closed_request?`; Opus review: embeds always closed), `app/lib/ghostnode/report_category.rb`
+(`category` reader shows "other" without the gate; the validation uses the raw value). Opus review: `adult_view.rb` (`closed { }`, `as_viewer(account) { }`),
+`adult_federation.rb` (a body with more than 2000 addresses or nested deeper than 8 levels is dropped - fail closed), `adult_mark.rb` (marking a published
+post also tells FASP providers `delete`), R4 albums bound to the mark (`app/models/ghost_album.rb`: marked posts through `AdultView.filter`, never in the
+ActivityPub collection or as cover, albums with only marked posts invisible without the gate and for other servers, hidden items kept when the owner saves
+without the gate; `app/controllers/activitypub/ghost_albums_controller.rb`; `app/lib/ghostnode/photos.rb`: `adult_column?` always true).

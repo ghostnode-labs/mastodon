@@ -35,18 +35,20 @@ import {
   selectComposeType,
 } from './selectors';
 
-// GHOSTNODE (R5b): the switch exists only for people behind the gate (the meta key is sent only to them)
+// GHOSTNODE (R5b): the switch exists only for people behind the gate; its wording comes from the server with the meta key
+// (sent only to them), so the public bundle carries no text about it
 const ComposeAdultSwitch: React.FC = () => {
   const dispatch = useAppDispatch();
-  const available = useAppSelector(
-    (state) => !!state.meta.get('ghostnode_adult'),
+  const label = useAppSelector(
+    (state) =>
+      state.meta.getIn(['ghostnode_adult', 'switch']) as string | undefined,
   );
   const marked = useAppSelector((state) => !!state.compose.get('adult_mark'));
   const handleClick = useCallback(() => {
     dispatch(changeComposeAdultMark());
   }, [dispatch]);
 
-  if (!available) {
+  if (!label) {
     return null;
   }
 
@@ -58,11 +60,7 @@ const ComposeAdultSwitch: React.FC = () => {
       className={marked ? classes.adultSwitchOn : undefined}
       onClick={handleClick}
     >
-      <span aria-hidden='true'>🔞 </span>
-      <FormattedMessage
-        id='ghostnode.adult.switch'
-        defaultMessage='18+ content'
-      />
+      {label}
     </IconButton>
   );
 };

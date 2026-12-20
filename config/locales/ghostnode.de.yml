@@ -3,6 +3,11 @@
 ---
 de:
   ghostnode:
+    adult_ui:
+      hint: "Ist das 18+? Bitte markieren"
+      report_reason: "Nicht als 18+ markiert"
+      report_reason_description: "Dem Beitrag fehlt die 18+-Markierung"
+      switch: "🔞 18+-Inhalt"
     roles:
       managed_hint: Rechte kommen aus der GhostNode-Zentrale.
     server_stages:

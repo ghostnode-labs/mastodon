@@ -3,6 +3,11 @@
 ---
 en:
   ghostnode:
+    adult_ui:
+      hint: "Is this 18+? Please mark it"
+      report_reason: "Not marked as 18+"
+      report_reason_description: "The post is missing its 18+ mark"
+      switch: "🔞 18+ content"
     roles:
       managed_hint: Rights come from the GhostNode centre.
     server_stages:

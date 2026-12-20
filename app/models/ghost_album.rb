@@ -11,7 +11,9 @@
 #   * the album has a visibility of its own (public, unlisted, private) and never shows more than its posts allow
 #     (a viewer sees a post in an album only when they may see the post itself);
 #   * the public ActivityPub collection holds only posts that are public or unlisted, never a private one,
-#     and only when the album itself is public or unlisted.
+#     and only when the album itself is public or unlisted;
+#   * marked posts (stage R5b, statuses.adult_mark) only for viewers behind the gate (Ghostnode::AdultView), never in the
+#     collection for other servers, never as cover; an album with only marked posts does not exist for anybody else.
 #
 # == Schema Information
 #
@@ -56,7 +58,7 @@ class GhostAlbum < ApplicationRecord
     return [] unless visible_to?(viewer)
 
     shared = {}
-    ordered_statuses.select do |status|
+    ordered_statuses(viewer).select do |status|
       if status.public_visibility? || status.unlisted_visibility?
         shared.fetch(:open) { shared[:open] = StatusPolicy.new(viewer, status).show? }
       elsif status.private_visibility?
@@ -71,20 +73,30 @@ class GhostAlbum < ApplicationRecord
   def federable_statuses
     return [] unless federable?
 
-    ordered_statuses.select { |status| Ghostnode::Photos.federable?(status) }
+    ordered_statuses(nil, federation: true).select { |status| Ghostnode::Photos.federable?(status) }
   end
 
+  # GhostNode (R5b): an album that holds only marked posts does not exist for other servers (not even as an empty collection)
   def federable?
-    public_visibility? || unlisted_visibility?
+    (public_visibility? || unlisted_visibility?) && !adult_only?
   end
 
   def visible_to?(viewer)
     return false if account.unavailable?
     return true if viewer && viewer.id == account_id
     return false if viewer && (account.blocking?(viewer) || (viewer.domain.present? && account.domain_blocking?(viewer.domain)))
+    return false if adult_only? && !adult_viewer?(viewer) # R5b: looks like a missing album, no empty shell with a title
     return viewer.present? && viewer.following?(account) if private_visibility?
 
     true
+  end
+
+  # GhostNode (R5b): the album has posts and every one of them is marked (statuses.adult_mark; only an explicit false is unmarked)
+  def adult_only?
+    return @adult_only if defined?(@adult_only)
+
+    ids = items.pluck(:status_id)
+    @adult_only = ids.any? && Ghostnode::AdultView.internal { !Status.unscoped.exists?(id: ids, adult_mark: false) }
   end
 
   # Replaces the posts (ids in the wanted order). Foreign, unknown, boosted or direct posts are ignored.
@@ -92,6 +104,7 @@ class GhostAlbum < ApplicationRecord
     ids = Array(status_ids).map(&:to_i).uniq.take(MAX_ITEMS)
     allowed = account.statuses.where(id: ids, reblog_of_id: nil).where.not(visibility: [:direct, :limited]).pluck(:id)
     ids &= allowed
+    ids = (ids + hidden_marked_item_ids).uniq.take(MAX_ITEMS) # R5b: posts the owner cannot see right now stay in the album
 
     transaction do
       items.where.not(status_id: ids).delete_all
@@ -102,24 +115,46 @@ class GhostAlbum < ApplicationRecord
         item.save!
       end
     end
+    remove_instance_variable(:@adult_only) if defined?(@adult_only)
     items.reload
   end
 
   def cover_status
-    ordered_statuses.first
+    ordered_statuses(nil, federation: true).first
   end
 
   private
+
+  # R5b: items whose post is marked while the reading check point hides marked posts in this request (the owner is not behind
+  # the gate right now). They are kept at the end when the owner saves the album, never removed by a list the owner could not see.
+  def hidden_marked_item_ids
+    return [] unless Ghostnode::AdultView.hidden?
+
+    current = items.pluck(:status_id)
+    return [] if current.empty?
+
+    Ghostnode::AdultView.internal { Status.unscoped.where(id: current, account_id: account_id).where.not(adult_mark: false).pluck(:id) }
+  end
+
+  def adult_viewer?(viewer)
+    viewer.present? && Ghostnode::Gate.adult?(viewer)
+  rescue
+    false
+  end
 
   def owner_or_follower?(viewer)
     viewer.present? && (viewer.id == account_id || viewer.following?(account))
   end
 
-  def ordered_statuses
+  # GhostNode (R5b): the one reading check point decides about marked posts: for a viewer Ghostnode::AdultView.filter (gate),
+  # for other servers never (federation: true).
+  def ordered_statuses(viewer = nil, federation: false)
     ids = items.pluck(:status_id)
     return [] if ids.empty?
 
-    by_id = Status.where(id: ids).includes(:account, :media_attachments).index_by(&:id)
+    relation = Status.where(id: ids)
+    relation = federation ? relation.where(adult_mark: false) : Ghostnode::AdultView.filter(relation, viewer)
+    by_id = relation.includes(:account, :media_attachments).index_by(&:id)
     ids.filter_map { |id| by_id[id] }.select { |status| status.account_id == account_id && status.reblog_of_id.nil? }
   end
 

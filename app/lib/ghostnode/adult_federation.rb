@@ -30,7 +30,7 @@ module Ghostnode
       return true unless data.is_a?(Hash)
 
       uris = []
-      collect(data, uris, 0)
+      return true unless collect(data, uris, 0) # too big or too deep to check completely: fail closed
       return false if uris.empty?
 
       marked = marked_uri?(uris.uniq)
@@ -42,17 +42,21 @@ module Ghostnode
       true
     end
 
-    # all strings that look like addresses, with the "/activity" suffix of the activity ids removed
+    # all strings that look like addresses, with the "/activity" suffix of the activity ids removed. false = the body could not be
+    # read completely (more than MAX_URIS addresses or nested deeper than MAX_DEPTH) - the caller then drops the delivery.
     def collect(value, uris, depth)
-      return if depth > MAX_DEPTH || uris.size > MAX_URIS
+      return false if uris.size > MAX_URIS
 
       case value
-      when Hash then value.each_value { |v| collect(v, uris, depth + 1) }
-      when Array then value.each { |v| collect(v, uris, depth + 1) }
-      when String
-        return unless value.start_with?('http://', 'https://')
+      when Hash, Array
+        return false if depth >= MAX_DEPTH
 
-        uris.concat(variants(value))
+        (value.is_a?(Hash) ? value.each_value : value.each).all? { |v| collect(v, uris, depth + 1) }
+      when String
+        uris.concat(variants(value)) if value.start_with?('http://', 'https://')
+        uris.size <= MAX_URIS
+      else
+        true
       end
     end
 

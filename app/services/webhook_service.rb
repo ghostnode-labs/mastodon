@@ -17,8 +17,10 @@ class WebhookService < BaseService
   end
 
   def serialize_event
-    ActiveModelSerializers::SerializableResource
-      .new(@event, serializer: REST::Admin::WebhookEventSerializer, scope: nil, scope_name: :current_user)
-      .to_json
+    Ghostnode::AdultView.closed do # GHOSTNODE (R5b): webhook receivers are not checked - marked posts (e.g. in a report) stay out
+      ActiveModelSerializers::SerializableResource
+        .new(@event, serializer: REST::Admin::WebhookEventSerializer, scope: nil, scope_name: :current_user)
+        .to_json
+    end
   end
 end

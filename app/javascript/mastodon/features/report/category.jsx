@@ -20,8 +20,6 @@ const messages = defineMessages({
   legal_description: { id: 'report.reasons.legal_description', defaultMessage: 'You believe it violates the law of your or the server\'s country' },
   violation: { id: 'report.reasons.violation', defaultMessage: 'It violates server rules' },
   violation_description: { id: 'report.reasons.violation_description', defaultMessage: 'You are aware that it breaks specific rules' },
-  ghostnode_unmarked_sensitive: { id: 'ghostnode.adult.report_reason', defaultMessage: 'Not marked as 18+' }, // GHOSTNODE (R5b)
-  ghostnode_unmarked_sensitive_description: { id: 'ghostnode.adult.report_reason_description', defaultMessage: 'The post is missing its 18+ mark' },
   other: { id: 'report.reasons.other', defaultMessage: 'It\'s something else' },
   other_description: { id: 'report.reasons.other_description', defaultMessage: 'The issue does not fit into other categories' },
   status: { id: 'report.category.title_status', defaultMessage: "Tell us what's going on with this post" },
@@ -31,7 +29,7 @@ const messages = defineMessages({
 
 const mapStateToProps = state => ({
   rules: state.getIn(['server', 'server', 'item', 'rules'], []),
-  adultAvailable: !!state.getIn(['meta', 'ghostnode_adult']), // GHOSTNODE (R5b): only people behind the gate get the key
+  adultTexts: state.getIn(['meta', 'ghostnode_adult']), // GHOSTNODE (R5b): only people behind the gate get the key and its wording
 });
 
 class Category extends PureComponent {
@@ -39,7 +37,7 @@ class Category extends PureComponent {
   static propTypes = {
     onNextStep: PropTypes.func.isRequired,
     rules: PropTypes.arrayOf(PropTypes.object),
-    adultAvailable: PropTypes.bool,
+    adultTexts: PropTypes.object,
     category: PropTypes.string,
     onChangeCategory: PropTypes.func.isRequired,
     startedFrom: PropTypes.oneOf(['status', 'account']),
@@ -71,7 +69,7 @@ class Category extends PureComponent {
   };
 
   render () {
-    const { category, startedFrom, rules, intl, adultAvailable } = this.props;
+    const { category, startedFrom, rules, intl, adultTexts } = this.props;
 
     let options = rules.length > 0 ? [
       'dislike',
@@ -86,7 +84,7 @@ class Category extends PureComponent {
       'other',
     ];
 
-    if (adultAvailable && startedFrom === 'status') {
+    if (adultTexts && startedFrom === 'status') {
       options = [...options.filter(item => item !== 'other'), 'ghostnode_unmarked_sensitive', 'other']; // GHOSTNODE (R5b)
     }
 
@@ -109,8 +107,8 @@ class Category extends PureComponent {
               value={item}
               checked={category === item}
               onToggle={this.handleCategoryToggle}
-              label={intl.formatMessage(messages[item])}
-              description={intl.formatMessage(messages[`${item}_description`])}
+              label={item === 'ghostnode_unmarked_sensitive' ? adultTexts.get('report_reason') : intl.formatMessage(messages[item])}
+              description={item === 'ghostnode_unmarked_sensitive' ? adultTexts.get('report_reason_description') : intl.formatMessage(messages[`${item}_description`])}
             />
           ))}
         </div>

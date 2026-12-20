@@ -18,7 +18,7 @@ class ActivityPub::GhostAlbumsController < ActivityPub::BaseController
 
   def index
     expires_in 3.minutes, public: public_fetch_mode?
-    albums = GhostAlbum.where(account_id: @account.id).public_visibility.ordered.to_a
+    albums = GhostAlbum.where(account_id: @account.id).public_visibility.ordered.select(&:federable?) # R5b: no album that holds only marked posts
 
     render json: @account, serializer: ActivityPub::GhostAlbumListSerializer, albums: albums, adapter: ActivityPub::Adapter, content_type: 'application/activity+json'
   end

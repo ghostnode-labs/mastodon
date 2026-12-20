@@ -50,16 +50,18 @@ const selectIsFollowersReply = createAppSelector(
       : null,
 );
 
-// GHOSTNODE (R5b): a question, never a block: sensitive media without the 18+ mark (no external service, nothing leaves the browser)
+// GHOSTNODE (R5b): a question, never a block: sensitive media without the mark (no external service, nothing leaves the browser).
+// The wording comes from the server (meta key, only behind the gate); the result is the text or null.
 const selectAdultHint = createAppSelector(
   [
-    (state) => !!state.meta.get('ghostnode_adult'),
+    (state) =>
+      state.meta.getIn(['ghostnode_adult', 'hint']) as string | undefined,
     (state) => !!state.compose.get('adult_mark'),
     (state) => !!state.compose.get('sensitive'),
     selectComposeAttachments,
   ],
-  (available, marked, sensitive, attachments) =>
-    available && !marked && sensitive && attachments.length > 0,
+  (text, marked, sensitive, attachments) =>
+    text && !marked && sensitive && attachments.length > 0 ? text : null,
 );
 
 export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
@@ -126,15 +128,7 @@ export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
   }
 
   if (adultHint) {
-    messages.push(
-      defaultWrapper(
-        <FormattedMessage
-          id='ghostnode.adult.hint'
-          defaultMessage='Is this 18+? Please mark it'
-        />,
-        'adult-hint',
-      ),
-    );
+    messages.push(defaultWrapper(adultHint, 'adult-hint'));
   }
 
   if (missingAlt && count === 1) {

@@ -2,6 +2,12 @@
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 ---
 fr:
+  ghostnode:
+    adult_ui:
+      hint: "Est-ce du 18+ ? Merci de le marquer"
+      report_reason: "Non marqué 18+"
+      report_reason_description: "Le message n’a pas sa marque 18+"
+      switch: "🔞 Contenu 18+"
   user_mailer:
     warning:
       categories:

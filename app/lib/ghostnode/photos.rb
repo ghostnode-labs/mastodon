@@ -10,7 +10,7 @@
 # * max_media_attachments: images per post, set by the server (env GHOSTNODE_MAX_MEDIA_ATTACHMENTS, 1..10, default 10).
 #   Never more than 10: the web UI, other servers and the grids are built for that.
 # * listable?(status): may this post appear in a public grid or a public album collection (no private, no sensitive,
-#   no content warning, no 18+ mark). The 18+ mark (statuses.adult_mark, a later stage) is respected as soon as the column exists.
+#   no content warning, no 18+ mark). The 18+ mark is statuses.adult_mark (stage R5b, Ghostnode::AdultMark / Ghostnode::AdultView).
 module Ghostnode
   module Photos
     HARD_MAX_MEDIA = 10
@@ -27,14 +27,14 @@ module Ghostnode
         value.to_i.clamp(1, HARD_MAX_MEDIA)
       end
 
-      # statuses.adult_mark does not exist before the 18+ stage; from then on it is respected without a code change here.
+      # statuses.adult_mark exists since stage R5b (Ghostnode::AdultMark); kept as a method for the specs and older callers.
       def adult_column?
-        Status.column_names.include?('adult_mark')
+        true
       end
 
-      # Fail closed: once the column exists, only an explicit false counts as "not marked" (nil = unknown = marked).
+      # Fail closed: only an explicit false counts as "not marked" (nil = unknown = marked; a record without the attribute = marked).
       def adult_marked?(status)
-        adult_column? && status.adult_mark != false
+        !status.respond_to?(:adult_mark) || status.adult_mark != false
       end
 
       # Posts for public grids (Discover) as a scope. Never: sensitive, content warning, 18+ mark, private/unlisted/direct, imported archive posts.
@@ -43,8 +43,7 @@ module Ghostnode
           .where(sensitive: false, spoiler_text: '')
           .where(reblog_of_id: nil)
           .where(id: media_status_ids)
-        scope = scope.where(adult_mark: false) if adult_column? # fail closed: NULL (unknown) stays out
-        scope.where(NOT_IMPORTED_SQL)
+        scope.where(adult_mark: false).where(NOT_IMPORTED_SQL) # never marked posts in a public grid; NULL stays out; no imported archive posts
       end
 
       # Is this post allowed in the public ActivityPub collection of an album?

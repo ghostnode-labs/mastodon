@@ -78,6 +78,25 @@ module Ghostnode
       State.restricted, State.force_closed, State.viewer, State.opened = saved
     end
 
+    # run a block as a closed request (nobody passes the gate), e.g. when a worker renders something that leaves the system for
+    # somebody who is not checked (webhooks)
+    def closed
+      saved = [State.restricted, State.force_closed, State.viewer, State.opened]
+      close!
+      yield
+    ensure
+      State.restricted, State.force_closed, State.viewer, State.opened = saved
+    end
+
+    # run a block as a request of +account+ (opens only if that account passes the gate), e.g. a worker that renders for one person
+    def as_viewer(account)
+      saved = [State.restricted, State.force_closed, State.viewer, State.opened]
+      open_for!(-> { account })
+      yield
+    ensure
+      State.restricted, State.force_closed, State.viewer, State.opened = saved
+    end
+
     # Reusable form of the same check point for code that builds its own Status relation (e.g. album endpoints): apply it to the
     # relation and the viewer (Account or nil). Marked posts (and rows whose mark is NULL) are left out unless the viewer passes the
     # gate right now; force-closed requests (ActivityPub, RSS, OEmbed) never open.
