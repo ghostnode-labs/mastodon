@@ -78,11 +78,11 @@ module Ghostnode
       kid = clean_kid(env['GHOSTSOZIALS_SITE_KID'].presence || 'k1')
       secret = env['GHOSTSOZIALS_SITE_SECRET'].to_s
       keys = {}
-      keys[kid] = secret if kid && SECRET_RE.match?(secret)
+      keys[kid] = secret if kid && secret_ok?(secret)
       prev_kid = clean_kid(env['GHOSTSOZIALS_SITE_KID_PREV'])
       prev_secret = env['GHOSTSOZIALS_SITE_SECRET_PREV'].to_s
       prev = ''
-      if keys.any? && prev_kid && prev_kid != kid && SECRET_RE.match?(prev_secret) && !ActiveSupport::SecurityUtils.secure_compare(secret, prev_secret)
+      if keys.any? && prev_kid && prev_kid != kid && secret_ok?(prev_secret) && !ActiveSupport::SecurityUtils.secure_compare(secret, prev_secret)
         keys[prev_kid] = prev_secret
         prev = prev_kid
       end
@@ -91,6 +91,11 @@ module Ghostnode
 
     def configured?
       config.configured?
+    end
+
+    # same rule as the website (sozapi_cfg): base64url, 43..256 characters, at least 16 different characters (no placeholders)
+    def secret_ok?(value)
+      SECRET_RE.match?(value) && value.chars.uniq.size >= 16
     end
 
     def clean_kid(value)

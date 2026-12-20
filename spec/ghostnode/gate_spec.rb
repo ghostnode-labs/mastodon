@@ -126,6 +126,16 @@ RSpec.describe Ghostnode::Gate, :ghostnode do
       stub_request(:post, site_url).to_timeout
       travel_to(1.minute.from_now) { expect(described_class.check('42', 'write').ok?).to be false }
     end
+
+    it 'does not keep a positive answer that crossed a user.changed (ban arrives while the check is running)' do
+      stub_site do |act, _body|
+        described_class.invalidate_user('42') if act == 'gate.check' # user.changed arrives during the call
+        { 'ok' => true, 'reason' => '', 'ttl' => 15 }
+      end
+      expect(described_class.check('42', 'write').ok?).to be true
+      stub_request(:post, site_url).to_timeout
+      travel_to(1.minute.from_now) { expect(described_class.check('42', 'write').ok?).to be false }
+    end
   end
 
   describe '.state and .adult?' do
