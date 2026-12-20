@@ -35,6 +35,8 @@ Rails.application.config.to_prepare do
   Admin::Users::RolesController.include(Ghostnode::RoleGuard::UserRolesController)
   Report.include(Ghostnode::ReportCategory)
   DomainBlock.singleton_class.prepend(Ghostnode::DomainRule) unless DomainBlock.singleton_class.ancestors.include?(Ghostnode::DomainRule)
+  # a website ban suspends without the 30-day purge (only an explicit deletion of the website is purged)
+  Scheduler::SuspendedUserCleanupScheduler.prepend(Ghostnode::PurgeGuard) unless Scheduler::SuspendedUserCleanupScheduler <= Ghostnode::PurgeGuard
 end
 
 # Mark every new web session with how it was created ('oidc' = GhostID sign-in, 'local' = password form). Ghostnode::Gate refuses

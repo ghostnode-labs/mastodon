@@ -737,6 +737,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
 
   create_table "ghostnode_site_suspensions", force: :cascade do |t|
     t.bigint "account_id", null: false
+    t.string "mode", default: "ban", null: false
+    t.datetime "suspended_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_ghostnode_site_suspensions_on_account_id", unique: true

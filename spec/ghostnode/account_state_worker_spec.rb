@@ -73,26 +73,92 @@ RSpec.describe Ghostnode::AccountStateWorker, :ghostnode do
       described_class.new.perform('42')
       expect(account.reload).to be_suspended
     end
+
+    it 'never lifts a later suspension of a local moderator, even with a stale mark left over' do
+      described_class.new.perform('42')
+      account.reload.unsuspend! # a moderator lifts the site suspension by hand ...
+      travel_to(1.minute.from_now) { account.reload.suspend!(origin: :local) } # ... and suspends again for own reasons
+      site_says({})
+      Ghostnode::Gate.invalidate_user('42')
+      described_class.new.perform('42')
+      expect(account.reload).to be_suspended
+    end
+
+    it 'keeps the data: an ordinary reversible suspension that Mastodon\'s 30-day purge leaves alone' do
+      described_class.new.perform('42')
+      expect(account.reload).to be_suspended_temporarily # other servers see "suspended", never "gone" (410)
+      local_case = Fabricate(:account)
+      local_case.suspend!(origin: :local)
+      travel_to(31.days.from_now) do
+        Admin::AccountDeletionWorker.clear
+        Scheduler::SuspendedUserCleanupScheduler.new.perform
+        expect(Admin::AccountDeletionWorker.jobs.pluck('args')).to eq [[local_case.id]] # moderator suspensions still purged
+      end
+      expect(Account.find(account.id)).to be_suspended
+    end
+  end
+
+  describe 'Mastodon\'s purge loop' do
+    it 'is still the one the guard replaces (fails when upstream renames or reshapes it)' do
+      expect(Scheduler::SuspendedUserCleanupScheduler.private_method_defined?(:process_deletion_requests!)).to be true
+      expect(Scheduler::SuspendedUserCleanupScheduler.ancestors.first).to eq Ghostnode::PurgeGuard
+      expect(Scheduler::SuspendedUserCleanupScheduler::MAX_DELETIONS_PER_JOB).to be_a Integer
+    end
+  end
+
+  describe 'an emergency account' do
+    it 'is never suspended or deleted from here (audited); the gate still refuses it while the website answers' do
+      user.update!(otp_required_for_login: true, otp_secret: User.generate_otp_secret)
+      site_says('deleted' => true, 'active' => false)
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: user.id.to_s) { described_class.new.perform('42') }
+      expect(account.reload).to_not be_suspended
+      expect(Ghostnode::AuditWorker.jobs.map { |j| j['args'].first['action'] }).to include('account.site_state_skipped')
+    end
   end
 
   describe 'a deletion' do
-    it 'suspends the account, cancels the jobs and queues the deletion (Delete reaches the followers)' do
+    it 'suspends the account, cancels the jobs and leaves the deletion to Mastodon\'s 30-day clean-up' do
       site_says('deleted' => true, 'active' => false)
       scheduled = Fabricate(:scheduled_status, account: account)
       described_class.new.perform('42')
-      expect(account.reload).to be_suspended
+      expect(account.reload).to be_suspended_temporarily
       expect(ScheduledStatus.exists?(scheduled.id)).to be false
-      expect(AccountDeletionWorker.jobs.map { |j| j['args'].first }).to include(account.id)
+      expect(AccountDeletionWorker.jobs).to be_empty # nothing is destroyed at once (the website also says "deleted" for a number it cannot find)
       expect(Ghostnode::AuditWorker.jobs.map { |j| j['args'].first['action'] }).to include('account.site_delete')
     end
 
-    it 'sends the Delete of the actor to the followers when the deletion runs' do
+    it 'is never lifted by the website again (only by hand within the 30 days)' do
+      site_says('deleted' => true, 'active' => false)
+      described_class.new.perform('42')
+      site_says({})
+      Ghostnode::Gate.invalidate_user('42')
+      described_class.new.perform('42')
+      expect(account.reload).to be_suspended
+    end
+
+    it 'starts the 30 days at the deletion when the account was banned before' do
+      site_says('banned' => true, 'active' => false)
+      travel_to(40.days.ago) { described_class.new.perform('42') }
+      site_says('deleted' => true, 'active' => false)
+      Ghostnode::Gate.invalidate_user('42')
+      described_class.new.perform('42')
+      expect(account.reload.deletion_request.due_at).to be > 29.days.from_now
+      Scheduler::SuspendedUserCleanupScheduler.new.perform
+      expect(Admin::AccountDeletionWorker.jobs).to be_empty
+    end
+
+    it 'sends the Delete of the actor to the followers when the clean-up runs after 30 days' do
       remote = Fabricate(:account, domain: 'follower.example', protocol: :activitypub, inbox_url: 'https://follower.example/inbox', username: 'f')
       Fabricate(:follow, account: remote, target_account: account)
       site_says('deleted' => true, 'active' => false)
       stub_request(:post, 'https://follower.example/inbox').to_return(status: 202)
       described_class.new.perform('42')
-      AccountDeletionWorker.drain
+      travel_to(31.days.from_now) do
+        Scheduler::SuspendedUserCleanupScheduler.new.perform
+        expect(Admin::AccountDeletionWorker.jobs.pluck('args')).to eq [[account.id]]
+        ActivityPub::DeliveryWorker.clear
+        Admin::AccountDeletionWorker.drain
+      end
       expect(ActivityPub::DeliveryWorker.jobs.size).to be >= 1
       expect(JSON.parse(ActivityPub::DeliveryWorker.jobs.last['args'].first)['type']).to eq 'Delete'
     end
