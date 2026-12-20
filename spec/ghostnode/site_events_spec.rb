@@ -132,4 +132,105 @@ RSpec.describe 'Ghostnode /siteapi', :ghostnode, type: :request do
       expect(Ghostnode::ClubSyncWorker.jobs).to be_empty
     end
   end
+
+  # R6b: the website moves its ActivityPub actors here; before the Move the account lists the old actor in alsoKnownAs
+  describe 'account.alias' do
+    around { |example| ClimateControl.modify(GHOSTSOZIALS_SITE_ACTOR_HOST: 'site.example', OIDC_ISSUER: 'https://other.example') { example.run } }
+
+    let(:alias_url) { 'https://site.example/ap/u/natsuki' }
+    let!(:account) { user.account }
+
+    it 'sets the alias on the account of this GhostID and answers with the actor' do
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url, 'op' => 'set' })
+      expect(response).to have_http_status(200)
+      body = JSON.parse(response.body)
+      expect(body).to include('ok' => true, 'linked' => true, 'actor' => ActivityPub::TagManager.instance.uri_for(account), 'acct' => account.local_username_and_domain)
+      expect(account.reload.also_known_as).to eq [alias_url]
+    end
+
+    it 'is idempotent and keeps other aliases' do
+      account.update!(also_known_as: ['https://old.example/users/a'])
+      2.times { send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url }) }
+      expect(account.reload.also_known_as).to eq ['https://old.example/users/a', alias_url]
+    end
+
+    it 'publishes the alias in the actor document (what the remote server checks before it accepts the Move)' do
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+      json = ActiveModelSerializers::SerializableResource.new(account.reload, serializer: ActivityPub::ActorSerializer, adapter: ActivityPub::Adapter).as_json
+      expect(json[:alsoKnownAs]).to eq [alias_url]
+    end
+
+    it 'removes the alias with op remove' do
+      account.update!(also_known_as: [alias_url, 'https://old.example/users/a'])
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url, 'op' => 'remove' })
+      expect(account.reload.also_known_as).to eq ['https://old.example/users/a']
+    end
+
+    it 'answers linked false (and changes nothing) for a GhostID that never signed in' do
+      send_siteapi('account.alias', { 'sub' => '9999', 'alias' => alias_url })
+      expect(response).to have_http_status(200)
+      expect(JSON.parse(response.body)).to include('ok' => true, 'linked' => false)
+      expect(JSON.parse(response.body)).to_not have_key('actor')
+    end
+
+    it 'answers linked false for a disabled user and for a suspended account' do
+      user.update!(disabled: true)
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+      expect(JSON.parse(response.body)['linked']).to be false
+      user.update!(disabled: false)
+      account.suspend!
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+      expect(JSON.parse(response.body)['linked']).to be false
+      expect(account.reload.also_known_as).to eq []
+    end
+
+    [
+      'http://site.example/ap/u/natsuki', 'https://evil.example/ap/u/natsuki', 'https://site.example/users/natsuki', 'https://site.example/ap/u/na',
+      'https://site.example/ap/u/natsuki/inbox', 'https://site.example/ap/u/natsuki?x=1', 'https://site.example/ap/u/natsuki#a', 'https://site.example:8443/ap/u/natsuki',
+      'https://user@site.example/ap/u/natsuki', 'https://site.example/ap/u/Natsuki', 'https://site.example.evil.example/ap/u/natsuki', '', 'javascript:alert(1)'
+    ].each do |bad|
+      it "refuses the alias #{bad.inspect}" do
+        send_siteapi('account.alias', { 'sub' => '42', 'alias' => bad })
+        expect(response).to have_http_status(400)
+        expect(JSON.parse(response.body)['error']).to eq 'bad_alias'
+        expect(account.reload.also_known_as).to eq []
+      end
+    end
+
+    it 'refuses a non-string alias, a bad sub and a bad op' do
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => ['a'] })
+      expect(JSON.parse(response.body)['error']).to eq 'bad_alias'
+      send_siteapi('account.alias', { 'sub' => 'x', 'alias' => alias_url })
+      expect(JSON.parse(response.body)['error']).to eq 'bad_sub'
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url, 'op' => 'replace' })
+      expect(JSON.parse(response.body)['error']).to eq 'bad_op'
+    end
+
+    it 'refuses everything when the website host is not configured (fail closed)' do
+      ClimateControl.modify(GHOSTSOZIALS_SITE_ACTOR_HOST: nil, OIDC_ISSUER: nil) do
+        send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+        expect(JSON.parse(response.body)['error']).to eq 'bad_alias'
+      end
+    end
+
+    it 'falls back to the host of OIDC_ISSUER' do
+      ClimateControl.modify(GHOSTSOZIALS_SITE_ACTOR_HOST: nil, OIDC_ISSUER: 'https://site.example') do
+        send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+        expect(JSON.parse(response.body)['linked']).to be true
+      end
+    end
+
+    it 'does not touch other accounts' do
+      other = ghostnode_user(sub: '43')
+      send_siteapi('account.alias', { 'sub' => '42', 'alias' => alias_url })
+      expect(other.account.reload.also_known_as).to eq []
+    end
+
+    it 'rejects an unsigned or replayed call like every other act' do
+      raw, = site_request('account.alias', { 'sub' => '42', 'alias' => alias_url })
+      post '/siteapi', params: raw, headers: { 'CONTENT_TYPE' => 'application/json', 'X-GN-Sig' => 'x' * 43, 'X-GN-Kid' => 'k1' }
+      expect(response).to have_http_status(401)
+      expect(account.reload.also_known_as).to eq []
+    end
+  end
 end

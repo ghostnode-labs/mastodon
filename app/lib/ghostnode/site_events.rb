@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 #
-# GhostNode: what the website tells GhostSocials on POST /siteapi (stage R1b): user.changed, state.changed, club.sync, ping.
+# GhostNode: what the website tells GhostSocials on POST /siteapi (stage R1b): user.changed, state.changed, club.sync, ping, account.alias (R6b).
 # The request is already verified (signature, window, nonce) by Ghostnode::SiteApi.receive. Only fixed fields are accepted.
 module Ghostnode
   module SiteEvents
@@ -22,6 +22,7 @@ module Ghostnode
       when 'state.changed' then state_changed(params)
       when 'club.sync' then club_sync(params)
       when 'ping' then {}
+      when 'account.alias' then account_alias(params)
       else raise BadRequest, 'unknown_act'
       end
     end
@@ -59,6 +60,48 @@ module Ghostnode
 
       Ghostnode::ClubSyncWorker.perform_async(club) if Ghostnode::Clubs.enabled?
       {}
+    end
+
+    # R6b: the website moves its own ActivityPub actors here with an ActivityPub Move. Before that the target account has to list the old actor in
+    # alsoKnownAs. {sub, alias = https://<website host>/ap/u/<name>, op = set|remove}. Only the account of this GhostID (identity of the sign-in) is
+    # touched; no account (never signed in, disabled, suspended) -> linked false (the website then keeps the old actor and asks the person to sign in).
+    # Answer: {linked, actor, acct}.
+    def account_alias(params)
+      sub = params['sub']
+      op = params['op'].presence || 'set'
+      raise BadRequest, 'bad_sub' unless sub.is_a?(String) && Ghostnode::Gate::SUB_RE.match?(sub)
+      raise BadRequest, 'bad_op' unless %w(set remove).include?(op)
+      raise BadRequest, 'bad_alias' unless website_actor_ok?(params['alias'])
+
+      account = alias_account(sub)
+      return { 'linked' => false } unless account
+
+      current = account.also_known_as
+      updated = op == 'set' ? (current + [params['alias']]).uniq : current - [params['alias']]
+      raise BadRequest, 'too_many_aliases' if updated.size > Account::ALSO_KNOWN_AS_HARD_LIMIT
+
+      account.update!(also_known_as: updated) if updated != current
+      Ghostnode::Audit.write(action: 'siteapi.account_alias', target: "account:#{account.id}", sub: sub, meta: { 'op' => op })
+      { 'linked' => true, 'actor' => ActivityPub::TagManager.instance.uri_for(account), 'acct' => account.local_username_and_domain }
+    end
+
+    def website_actor_ok?(value)
+      return false unless value.is_a?(String) && value.length <= 200
+
+      uri = URI.parse(value)
+      host = Ghostnode::SiteApi.website_actor_host
+      host.present? && uri.scheme == 'https' && uri.host == host && uri.port == 443 && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil? &&
+        Ghostnode::SiteApi::ALIAS_PATH_RE.match?(uri.path.to_s) && value == "https://#{host}#{uri.path}"
+    rescue URI::InvalidURIError
+      false
+    end
+
+    def alias_account(sub)
+      user = Identity.find_by(provider: Ghostnode::Gate::PROVIDER, uid: sub)&.user
+      account = user&.account
+      return nil if account.nil? || user.disabled? || account.unavailable?
+
+      account
     end
 
     # End all sessions, revoke all tokens and kill streaming connections of a local user.

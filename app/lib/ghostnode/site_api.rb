@@ -34,9 +34,11 @@ module Ghostnode
     TOTAL_TIMEOUT = 4
     CIRCUIT_SECONDS = 3
     ACTS_OUT = %w(user.get gate.check state.get perm.check audit.write club.list club.events).freeze
-    ACTS_IN = %w(user.changed state.changed club.sync ping).freeze
+    ACTS_IN = %w(user.changed state.changed club.sync ping account.alias).freeze
     FIELDS_USER = %w(active ban name roles perms 2fa deleted sessions).freeze
     FIELDS_STATE = %w(panic maintenance lever).freeze
+    # website actor addresses accepted by account.alias (R6b): https://<website host>/ap/u/<name>, same name rule as the website (ME_SLUG_RE)
+    ALIAS_PATH_RE = %r{\A/ap/u/[a-z0-9][a-z0-9_-]{2,23}\z}
     SECRET_RE = /\A[A-Za-z0-9_-]{43,256}\z/
     KID_RE = /\A[A-Za-z0-9_-]{1,16}\z/
     SIG_RE = /\A[A-Za-z0-9_-]{43}\z/
@@ -91,6 +93,16 @@ module Ghostnode
 
     def configured?
       config.configured?
+    end
+
+    # Host of the website's old ActivityPub actors (account.alias): GHOSTSOZIALS_SITE_ACTOR_HOST, else the host of OIDC_ISSUER (the website).
+    # Nothing configured -> nil (account.alias is refused, fail closed).
+    def website_actor_host(env = ENV)
+      explicit = env['GHOSTSOZIALS_SITE_ACTOR_HOST'].to_s.strip.downcase
+      host = explicit.presence || URI.parse(env['OIDC_ISSUER'].to_s).host.to_s.downcase.presence
+      host if host && /\A([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}\z/.match?(host)
+    rescue URI::InvalidURIError
+      nil
     end
 
     # same rule as the website (sozapi_cfg): base64url, 43..256 characters, at least 16 different characters (no placeholders)

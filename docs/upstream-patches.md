@@ -142,7 +142,7 @@ Added files (own code, AGPL-3.0-only):
 | --- | --- | --- |
 | `app/lib/ghostnode/site_api.rb` | 2026-12-20 | Signed API client and receiver (HMAC-SHA256, HKDF contexts, nonce, key rotation, fail closed) |
 | `app/lib/ghostnode/gate.rb` | 2026-12-20 | Gate concern and checks (`Ghostnode::Gate.check`, `.adult?`, `.state`), 5-minute write limit |
-| `app/lib/ghostnode/site_events.rb` | 2026-12-20 | Handlers for `user.changed`, `state.changed`, `club.sync`, `ping` (session revocation) |
+| `app/lib/ghostnode/site_events.rb` | 2026-12-20 | Handlers for `user.changed`, `state.changed`, `club.sync`, `ping` (session revocation) and `account.alias` (R6b: alsoKnownAs of the linked account for the website ActivityPub Move) |
 | `app/lib/ghostnode/audit.rb` | 2026-12-20 | Builds `audit.write` entries from moderation log entries |
 | `app/lib/ghostnode/audit_hook.rb` | 2026-12-20 | Concern included into `Admin::ActionLog` (no change to the upstream file) |
 | `app/lib/ghostnode/oidc_config.rb` | 2026-12-20 | Strict GhostID sign-in settings |

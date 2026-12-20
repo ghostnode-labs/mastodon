@@ -35,6 +35,32 @@ RSpec.describe Ghostnode::SiteApi, :ghostnode do
       expect(sig).to eq answer['sig']
     end
 
+    it 'answers the website request account.alias byte for byte like the vector (website actor of the vector, linked and not linked)' do
+      ClimateControl.modify(GHOSTSOZIALS_SITE_ACTOR_HOST: 'site.example') do
+        request = vectors['cases'].find { |c| c['name'] == 'site request account.alias (verify with site-to-ghostsozials key)' }
+        expect(described_class.sig_ok?(request['raw'], request['sig'], described_class.key(vectors['secret'], described_class::CTX_TO_SOZ))).to be true
+        user = ghostnode_user(sub: '42')
+        user.account.update!(username: 'natsuki')
+        allow(ActivityPub::TagManager.instance).to receive(:uri_for).with(user.account).and_return('https://social.example/users/natsuki')
+        allow(Rails.configuration.x).to receive(:local_domain).and_return('social.example')
+        code, body, kid, sig = described_class.receive(request['raw'], request['sig'], request['kid'], now: 1_800_000_001)
+        linked = vectors['cases'].find { |c| c['name'] == 'GhostSocials response to account.alias (linked)' }
+        expect([code, kid, body, sig]).to eq [200, 'k1', linked['raw'], linked['sig']]
+      end
+    end
+
+    it 'signs the vector answers of account.alias with the GhostSocials direction key (linked and not linked)' do
+      answers = vectors['cases'].select { |c| c['kind'] == 'response' && c['request_act'] == 'account.alias' }
+      expect(answers.size).to eq 2
+      answers.each do |c|
+        expect(described_class.sig_ok?(c['raw'], c['sig'], described_class.key(vectors['secret'], described_class::CTX_TO_SITE))).to be(true), c['name']
+        expect(described_class.sig_ok?(c['raw'], c['sig'], described_class.key(vectors['secret'], described_class::CTX_TO_SOZ))).to be(false), c['name']
+        expect(JSON.parse(c['raw'])).to include('t' => 'r', 'act' => 'account.alias', 'n' => c['request_n'], 'ok' => true)
+      end
+      expect(described_class::ACTS_IN).to include('account.alias')
+      expect(described_class::ACTS_OUT).to_not include('account.alias')
+    end
+
     it 'accepts the signed answer of the website and binds it to the request' do
       c = vectors['cases'].find { |x| x['expect'] == 'site_response' }
       json = described_class.verify_response(c['raw'], c['sig'], c['kid'], 'k1', vectors['secret'], c['request_n'], c['request_act'], 200, c['now'])
