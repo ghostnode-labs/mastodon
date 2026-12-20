@@ -63,7 +63,7 @@ module Ghostnode
     end
 
     # R6b: the website moves its own ActivityPub actors here with an ActivityPub Move. Before that the target account has to list the old actor in
-    # alsoKnownAs. {sub, alias = https://<website host>/ap/u/<name>, op = set|remove}. Only the account of this GhostID (identity of the sign-in) is
+    # alsoKnownAs. {sub, alias = https://<website host>/ap/u/<name> or (R6a) https://<GhostPictures host>/users/<name>, op = set|remove}. Only the account of this GhostID (identity of the sign-in) is
     # touched; no account (never signed in, disabled, suspended) -> linked false (the website then keeps the old actor and asks the person to sign in).
     # Answer: {linked, actor, acct}.
     def account_alias(params)
@@ -71,17 +71,19 @@ module Ghostnode
       op = params['op'].presence || 'set'
       raise BadRequest, 'bad_sub' unless sub.is_a?(String) && Ghostnode::Gate::SUB_RE.match?(sub)
       raise BadRequest, 'bad_op' unless %w(set remove).include?(op)
-      raise BadRequest, 'bad_alias' unless website_actor_ok?(params['alias'])
+      pixelfed = Ghostnode::PixelfedImport::Alias.actor?(params['alias']) # R6a: actor of GhostPictures (Pixelfed), only for the account the import mapped to it
+      raise BadRequest, 'bad_alias' unless pixelfed || website_actor_ok?(params['alias'])
 
       account = alias_account(sub)
       return { 'linked' => false } unless account
+      raise BadRequest, 'alias_not_mapped' if pixelfed && op == 'set' && !Ghostnode::PixelfedImport::Alias.mapped?(account, params['alias'])
 
       current = account.also_known_as
       updated = op == 'set' ? (current + [params['alias']]).uniq : current - [params['alias']]
       raise BadRequest, 'too_many_aliases' if updated.size > Account::ALSO_KNOWN_AS_HARD_LIMIT
 
       account.update!(also_known_as: updated) if updated != current
-      Ghostnode::Audit.write(action: 'siteapi.account_alias', target: "account:#{account.id}", sub: sub, meta: { 'op' => op })
+      Ghostnode::Audit.write(action: 'siteapi.account_alias', target: "account:#{account.id}", sub: sub, meta: { 'op' => op, 'kind' => pixelfed ? 'pixelfed' : 'website' })
       { 'linked' => true, 'actor' => ActivityPub::TagManager.instance.uri_for(account), 'acct' => account.local_username_and_domain }
     end
 

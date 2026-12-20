@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -746,6 +746,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["club_id", "event_id"], name: "index_ghost_club_events_on_club_id_and_event_id", unique: true
+  end
+
+  create_table "ghost_import_map", force: :cascade do |t|
+    t.string "source", default: "pixelfed", null: false
+    t.string "kind", null: false
+    t.bigint "src_id", null: false
+    t.bigint "target_id", null: false
+    t.string "label", default: "", null: false
+    t.datetime "created_at", null: false
+    t.index ["source", "kind", "src_id"], name: "index_ghost_import_map_on_source_and_kind_and_src_id", unique: true
+    t.index ["source", "kind", "target_id"], name: "index_ghost_import_map_on_source_and_kind_and_target_id"
+  end
+
+  create_table "ghost_import_runs", force: :cascade do |t|
+    t.string "source", default: "pixelfed", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.jsonb "counts", default: {}, null: false
+    t.jsonb "error_codes", default: [], null: false
   end
 
   create_table "ghostnode_adult_domains", force: :cascade do |t|

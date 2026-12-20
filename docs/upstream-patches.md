@@ -443,3 +443,37 @@ application extensions survived); `Ghostnode::GifMetadata` now rewrites still GI
 | `app/lib/ghostnode/gif_metadata.rb` | 2026-12-20 | R4 review: metadata removal for still GIF uploads (own code after the GIF89a specification) |
 | `spec/ghostnode/photo_metadata_spec.rb` | 2026-12-20 | R4 review: Spec metadata removal for PNG, WebP, still and animated GIF; HEIC/AVIF stay refused |
 | `spec/ghostnode/photo_limit_spec.rb` | 2026-12-20 | R4 review: Spec image limit for remote posts and edits with 20 images and for local edits |
+
+## Stage R6a "GhostPictures fusion" (2026-12-20)
+
+Import of GhostPictures (Pixelfed v0.15.2, `b19607f1315b`) as archive posts, albums, follows and direct messages; alsoKnownAs for the Move of the Pixelfed actors.
+Pixelfed was read for orientation only (database migrations, media path, Move pipeline), no code taken (`docs/third-party.json`, kind `nurgelesen`).
+Upstream Mastodon files are not changed except the generated schema.
+
+Modified upstream files:
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `db/schema.rb` | 2026-12-20 | R6a: Tables `ghost_import_map`, `ghost_import_runs` (additive), schema version |
+
+Added files (own code, AGPL-3.0-only):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `db/migrate/20261221140000_create_ghost_import_tables.rb` | 2026-12-20 | R6a: Additive: source row -> row here (`ghost_import_map`), protocol of real runs (`ghost_import_runs`, numbers and codes only) |
+| `app/models/ghostnode/import_map.rb` | 2026-12-20 | R6a: Model of `ghost_import_map` (also tells which posts are archive posts) |
+| `app/models/ghostnode/import_run.rb` | 2026-12-20 | R6a: Model of `ghost_import_runs` |
+| `app/lib/ghostnode/pixelfed_import.rb` | 2026-12-20 | R6a: Namespace, errors, names that are never imported (18+ instance) |
+| `app/lib/ghostnode/pixelfed_import/config.rb` | 2026-12-20 | R6a: Configuration from the environment, fail closed (identifiers, 18+ instance names) |
+| `app/lib/ghostnode/pixelfed_import/source.rb` | 2026-12-20 | R6a: What the importer reads (interface, expected Pixelfed layout) |
+| `app/lib/ghostnode/pixelfed_import/mariadb_source.rb` | 2026-12-20 | R6a: Read-only access to the Pixelfed MariaDB through the client program; refuses an account that could write |
+| `app/lib/ghostnode/pixelfed_import/importer.rb` | 2026-12-20 | R6a: Import (profiles by GhostID, archive posts without any service, albums, follows, direct messages), dry run, idempotent, resumable |
+| `app/lib/ghostnode/pixelfed_import/alias.rb` | 2026-12-20 | R6a: Strict check of the Pixelfed actor address for alsoKnownAs, only for the mapped account |
+| `app/lib/ghostnode/pixelfed_import/runner.rb` | 2026-12-20 | R6a: What the rake tasks do (import, aliases, redirect list, status) |
+| `lib/tasks/ghostnode_import.rake` | 2026-12-20 | R6a: `ghostnode:import:pixelfed`, `pixelfed_aliases`, `pixelfed_redirects`, `pixelfed_status` |
+| `app/lib/ghostnode/site_events.rb` | 2026-12-20 | (own file) `account.alias` also accepts the GhostPictures actor address, only for the account the import mapped to it |
+| `docs/pixelfed-import.md` | 2026-12-20 | R6a: How the import, the Move and the read-only GhostPictures work together |
+| `spec/support/pixelfed_fixture.rb` | 2026-12-20 | R6a: Fake GhostPictures (rows, fake source, MariaDB test schema loader) |
+| `spec/ghostnode/pixelfed_import_spec.rb` | 2026-12-20 | R6a: Spec import (dry run, idempotence, resume, no delivery, metadata, names, direct messages, albums, follows, protocol) |
+| `spec/ghostnode/pixelfed_alias_spec.rb` | 2026-12-20 | R6a: Spec alias (allowed and forbidden hosts and paths, mapped account only) |
+| `spec/ghostnode/pixelfed_maria_spec.rb` | 2026-12-20 | R6a: Spec real read path against a MariaDB test schema (read-only account) |

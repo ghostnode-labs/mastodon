@@ -128,5 +128,18 @@
     "note": "Steht zusätzlich in den Kopfzeilen der betroffenen eigenen Dateien als \"Idee von Pixelfed v0.15.2\"",
     "date": "2026-12-20",
     "adult": false
+  },
+  {
+    "kind": "nurgelesen",
+    "name": "Pixelfed (Umzug GhostPictures)",
+    "version": "v0.15.2 (b19607f1315b)",
+    "where": "Importer GhostPictures nach GhostSocials (R6a): app/lib/ghostnode/pixelfed_import/*, lib/tasks/ghostnode_import.rake; gelesen wurden die Datenbank-Migrationen (profiles, statuses, media, collections, followers, dm_*, user_oidc_mappings), der Medienpfad und die Move-Verarbeitung",
+    "source_url": "https://github.com/pixelfed/pixelfed",
+    "licence": "AGPL-3.0-only",
+    "licence_note": "nur gelesen zur Orientierung (Tabellenaufbau, Ablauf des Umzugs), kein Code übernommen; Umsetzung eigen",
+    "copyright": "Pixelfed contributors",
+    "note": "Steht zusätzlich in den Kopfzeilen der betroffenen eigenen Dateien. Der Importer liest Pixelfed nur (Nur-Lese-Konto) und ändert nichts dort",
+    "date": "2026-12-20",
+    "adult": false
   }
 ]
