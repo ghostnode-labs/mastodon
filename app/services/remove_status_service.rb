@@ -118,7 +118,7 @@ class RemoveStatusService < BaseService
 
   def remove_from_hashtags
     @account.featured_tags.where(tag_id: @status.tags.map(&:id)).find_each do |featured_tag|
-      featured_tag.decrement(@status)
+      featured_tag.decrement(@status) unless @status.adult_mark? # GHOSTNODE (R5b)
     end
 
     return unless @status.public_visibility?
@@ -164,6 +164,6 @@ class RemoveStatusService < BaseService
   end
 
   def skip_streaming?
-    !!@options[:skip_streaming]
+    !!@options[:skip_streaming] || @status.adult_mark? # GHOSTNODE (R5b): no events about marked posts
   end
 end

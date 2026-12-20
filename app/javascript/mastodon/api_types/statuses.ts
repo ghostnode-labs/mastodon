@@ -88,6 +88,7 @@ export interface ApiStatusJSON {
   in_reply_to_id?: string;
   in_reply_to_account_id?: string;
   sensitive: boolean;
+  adult_mark?: boolean; // GHOSTNODE (R5b): only present on marked posts, which only people behind the gate receive
   spoiler_text?: string;
   visibility: StatusVisibility;
   language: string;

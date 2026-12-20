@@ -17,3 +17,7 @@ en:
       removed: Removed.
       saved: Saved.
       title: Server stages
+  user_mailer:
+    warning:
+      categories:
+        ghostnode_unmarked_sensitive: Other

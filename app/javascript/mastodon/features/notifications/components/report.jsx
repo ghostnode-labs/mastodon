@@ -12,6 +12,7 @@ import { RelativeTimestamp } from 'mastodon/components/relative_timestamp';
 // This needs to be kept in sync with app/models/report.rb
 const messages = defineMessages({
   openReport: { id: 'report_notification.open', defaultMessage: 'Open report' },
+  ghostnode_unmarked_sensitive: { id: 'ghostnode.adult.report_reason', defaultMessage: 'Not marked as 18+' }, // GHOSTNODE (R5b)
   other: { id: 'report_notification.categories.other', defaultMessage: 'Other' },
   spam: { id: 'report_notification.categories.spam', defaultMessage: 'Spam' },
   legal: { id: 'report_notification.categories.legal', defaultMessage: 'Legal' },

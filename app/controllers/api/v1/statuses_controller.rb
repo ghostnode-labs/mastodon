@@ -40,6 +40,7 @@ class Api::V1::StatusesController < Api::BaseController
       visibility: status_params[:visibility],
       language: status_params[:language],
       scheduled_at: status_params[:scheduled_at],
+      adult_mark: status_params[:adult_mark], # GHOSTNODE (R5b)
       application: doorkeeper_token.application,
       poll: status_params[:poll],
       allowed_mentions: status_params[:allowed_mentions],
@@ -65,6 +66,8 @@ class Api::V1::StatusesController < Api::BaseController
       spoiler_text: status_params[:spoiler_text],
       poll: status_params[:poll],
     }
+
+    update_options[:adult_mark] = status_params[:adult_mark] if status_params.key?(:adult_mark) # GHOSTNODE (R5b)
 
     update_options[:quote_approval_policy] = quote_approval_policy if status_params[:quote_approval_policy].present?
 
@@ -141,6 +144,7 @@ class Api::V1::StatusesController < Api::BaseController
       :visibility,
       :language,
       :scheduled_at,
+      :adult_mark, # GHOSTNODE (R5b)
       allowed_mentions: [],
       media_ids: [],
       media_attributes: [

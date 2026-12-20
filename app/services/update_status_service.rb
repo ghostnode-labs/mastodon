@@ -119,12 +119,22 @@ class UpdateStatusService < BaseService
     @status.sensitive    = @options[:sensitive] || @options[:spoiler_text].present? if @options.key?(:sensitive) || @options.key?(:spoiler_text)
     @status.language     = valid_locale_cascade(@options[:language], @status.language, @status.account.user&.preferred_posting_language, I18n.default_locale)
     @status.quote_approval_policy = @options[:quote_approval_policy] if @options[:quote_approval_policy].present?
+    ghostnode_update_adult_mark! # GHOSTNODE (R5b)
 
     # We raise here to rollback the entire transaction
     raise NoChangesSubmittedError unless significant_changes?
 
     @status.edited_at = Time.now.utc
     @status.save!
+  end
+
+  # GHOSTNODE (R5b): changing the mark needs the gate (403 otherwise); unchanged = no check
+  def ghostnode_update_adult_mark!
+    value = Ghostnode::AdultMark.cast(@options[:adult_mark])
+    return if value.nil? || value == @status.adult_mark?
+
+    Ghostnode::AdultMark.require_gate!(@status.account)
+    @status.adult_mark = value
   end
 
   def reset_preview_card!

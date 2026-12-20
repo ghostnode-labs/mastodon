@@ -83,7 +83,7 @@ class BatchedRemoveStatusService < BaseService
   end
 
   def unpush_from_public_timelines(status, pipeline)
-    return unless status.public_visibility? && status.id > @status_id_cutoff
+    return unless status.public_visibility? && status.id > @status_id_cutoff && !status.adult_mark? # GHOSTNODE (R5b)
 
     payload = { event: :delete, payload: status.id.to_s }.to_json
 

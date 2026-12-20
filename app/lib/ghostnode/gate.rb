@@ -62,6 +62,7 @@ module Ghostnode
     end
 
     included do
+      before_action :ghostnode_adult_view! # R5b: first, so that nothing below can read marked posts before the viewer is known
       before_action :ghostnode_gate!
       helper_method :ghostnode_adult_viewer? if respond_to?(:helper_method)
     end
@@ -333,6 +334,17 @@ module Ghostnode
         prefixes.any? { |p| path == p || path.start_with?("#{p}/") }
       end
 
+      # Requests that never show marked posts, whoever asks (stage R5b, Ghostnode::AdultView): federation (ActivityPub), feeds (RSS/Atom),
+      # OEmbed, and every other answer that is not a normal web page or a client-API call (any other JSON/XML).
+      def adult_closed_request?(controller_path, request)
+        return true if controller_path.start_with?('activitypub/', 'well_known/', 'api/o_embed', 'api/v1/streaming')
+        return false if controller_path.start_with?('api/')
+
+        !request.format.html?
+      rescue
+        true
+      end
+
       def exempt?(controller_path, action)
         rule = EXEMPT[controller_path]
         rule == :all || (rule.is_a?(Array) && rule.include?(action.to_s))
@@ -428,6 +440,16 @@ module Ghostnode
 
       Ghostnode::SiteEvents.revoke_sessions(user) if Ghostnode::Gate::END_SESSION_REASONS.include?(result.reason)
       ghostnode_gate_deny!(403, result.reason)
+    end
+
+    # Stage R5b: tells the one reading check point (Ghostnode::AdultView) who is asking. Lazy: the website is asked only when a
+    # Status query is built, and only once per request. Federation, feeds and OEmbed are closed whatever the session says.
+    def ghostnode_adult_view!
+      if Ghostnode::Gate.adult_closed_request?(controller_path, request)
+        Ghostnode::AdultView.close!
+      else
+        Ghostnode::AdultView.open_for!(-> { current_user&.account })
+      end
     end
 
     # Viewer passes the one 18+ check point (fresh answer, once per request) - for views that show something only behind the gate

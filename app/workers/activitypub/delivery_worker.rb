@@ -25,6 +25,9 @@ class ActivityPub::DeliveryWorker
   def perform(json, source_account_id, inbox_url, options = {})
     @options        = options.with_indifferent_access
 
+    # GHOSTNODE (R5b): the one outgoing check point - nothing that mentions a marked post leaves the system
+    return if Ghostnode::AdultFederation.blocked?(json, @options)
+
     return unless @options[:bypass_availability] || DeliveryFailureTracker.available?(inbox_url)
 
     @json           = json

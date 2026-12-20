@@ -141,7 +141,7 @@ class Notification < ApplicationRecord
 
   validates :type, inclusion: { in: TYPES }
 
-  scope :without_suspended, -> { joins(:from_account).merge(Account.without_suspended) }
+  scope :without_suspended, -> { joins(:from_account).merge(Account.without_suspended).merge(Ghostnode::AdultNotifications.visible) } # GHOSTNODE (R5b): no notifications about marked posts for viewers without the gate
 
   def type
     @type ||= (super || LEGACY_TYPE_CLASS_MAP[activity_type]).to_sym

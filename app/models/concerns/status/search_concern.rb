@@ -4,7 +4,7 @@ module Status::SearchConcern
   extend ActiveSupport::Concern
 
   included do
-    scope :indexable, -> { without_reblogs.public_visibility.joins(:account).where(account: { indexable: true }) }
+    scope :indexable, -> { without_reblogs.public_visibility.joins(:account).where(account: { indexable: true }).where(adult_mark: false) } # GHOSTNODE (R5b): marked posts are never indexed
   end
 
   def searchable_by

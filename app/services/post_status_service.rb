@@ -55,6 +55,7 @@ class PostStatusService < BaseService
     @in_reply_to = @options[:thread]
     @quoted_status = @options[:quoted_status]
 
+    ghostnode_check_adult_mark! # GHOSTNODE (R5b): marking needs the gate (403 otherwise)
     preprocess_attributes!
 
     with_idempotency do
@@ -78,6 +79,12 @@ class PostStatusService < BaseService
   end
 
   private
+
+  # GHOSTNODE (R5b): only a person behind the gate may mark a post; the mark makes the post at least sensitive
+  def ghostnode_check_adult_mark!
+    @adult_mark = Ghostnode::AdultMark.cast(@options[:adult_mark])
+    Ghostnode::AdultMark.require_gate!(@account) if @adult_mark
+  end
 
   def preprocess_attributes!
     @sensitive    = (@options[:sensitive].nil? ? @account.user&.setting_default_sensitive : @options[:sensitive]) || @options[:spoiler_text].present?
@@ -171,7 +178,7 @@ class PostStatusService < BaseService
 
   def postprocess_status!
     process_hashtags_service.call(@status)
-    Trends.tags.register(@status)
+    Trends.tags.register(@status) unless @status.adult_mark? # GHOSTNODE (R5b)
     LinkCrawlWorker.perform_async(@status.id)
     DistributionWorker.perform_async(@status.id)
     process_email_subscriptions!
@@ -181,7 +188,7 @@ class PostStatusService < BaseService
   end
 
   def process_email_subscriptions!
-    return unless Rails.application.config.x.email_subscriptions && Setting.email_subscriptions &&
+    return unless Rails.application.config.x.email_subscriptions && Setting.email_subscriptions && !@status.adult_mark? && # GHOSTNODE (R5b)
       @status.public_visibility? && (!@status.reply? || @status.in_reply_to_account_id == @status.account_id) &&
       @status.account.user_can?(:manage_email_subscriptions) &&
       @status.account.user_email_subscriptions_enabled?
@@ -279,6 +286,7 @@ class PostStatusService < BaseService
       application: @options[:application],
       rate_limit: @options[:with_rate_limit],
       quote_approval_policy: @options[:quote_approval_policy],
+      adult_mark: @adult_mark, # GHOSTNODE (R5b)
     }.compact
   end
 

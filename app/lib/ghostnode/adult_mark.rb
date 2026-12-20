@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+#
+# GhostNode (stage R5b): the per-post mark (statuses.adult_mark) on the Status model. PREPENDED to Status from
+# config/initializers/ghostnode_adult.rb, so status.rb itself stays untouched (the private upstream callbacks are overridden here).
+#   * reading: default scope through Ghostnode::AdultView (the one reading check point);
+#   * writing: only a person behind the gate may set the mark (checked live, fail closed, NotAllowed = 403);
+#   * a marked post is at least "sensitive"; boosts, replies and quotes of a marked post carry the mark (nothing of a marked post
+#     reaches the general area through a copy of it);
+#   * counters, trends, activity, webhooks and search do not see marked posts;
+#   * marking an already federated post retracts it from the remote servers (Delete), unmarking publishes it normally.
+module Ghostnode
+  module AdultMark
+    extend ActiveSupport::Concern
+
+    # a person without the gate tried to mark (403 in the API)
+    class NotAllowed < Mastodon::NotPermittedError; end
+
+    prepended do
+      default_scope { Ghostnode::AdultView.hidden? ? where(adult_mark: false) : all }
+
+      # explicit form of the reading check point: Status.where(...).ghostnode_visible_to(viewer)
+      scope :ghostnode_visible_to, ->(viewer) { Ghostnode::AdultView.filter(all, viewer) }
+
+      before_validation :ghostnode_apply_mark
+      validate :ghostnode_mark_needs_gate, if: -> { local? && adult_mark_changed?(to: true) && !@ghostnode_inherited }
+      after_commit :ghostnode_after_mark_change, on: :update, if: -> { saved_change_to_adult_mark? }
+    end
+
+    class << self
+      # the gate decision for writing (marking); the same check point as for reading. Raises NotAllowed.
+      def require_gate!(account)
+        raise NotAllowed unless Ghostnode::Gate.adult?(account)
+      end
+
+      # from controller params / API options: nil = not given
+      def cast(value)
+        return nil if value.nil? || value == ''
+
+        ActiveModel::Type::Boolean.new.cast(value) ? true : false
+      end
+
+      # Delete / Undo to the remote servers for a post that is being marked after it was published. Goes through the delivery
+      # worker's one check point with the explicit retraction flag, which lets nothing but a Delete of a Tombstone / Undo through.
+      def retract(status)
+        return unless status.local?
+
+        serializer = status.reblog? ? ActivityPub::UndoAnnounceSerializer : ActivityPub::DeleteNoteSerializer
+        json = Retractor.new.json(status, serializer)
+        inboxes = StatusReachFinder.new(status).inboxes
+        ActivityPub::DeliveryWorker.push_bulk(inboxes, limit: 1_000) { |inbox_url| [json, status.account_id, inbox_url, { 'ghostnode_retract' => true }] }
+      rescue => e
+        Rails.logger.warn("ghostnode adult retract: #{e.class}")
+      end
+    end
+
+    # serializes the Delete / Undo (signed) like RemoveStatusService does
+    class Retractor
+      include Payloadable
+
+      def json(status, serializer)
+        serialize_payload(status, serializer, signer: status.account, always_sign: true).to_json
+      end
+    end
+
+    private
+
+    # a copy that is marked is not counted, not announced to webhooks and does not count as activity
+    def increment_counter_caches
+      super unless adult_mark?
+    end
+
+    def decrement_counter_caches
+      super unless adult_mark?
+    end
+
+    def trigger_create_webhooks
+      super unless adult_mark?
+    end
+
+    def trigger_update_webhooks
+      super unless adult_mark?
+    end
+
+    def update_statistics
+      super unless adult_mark?
+    end
+
+    # nothing about a marked post goes to the optional discovery providers (FASP)
+    def announce_new_content_to_subscribed_fasp
+      super unless adult_mark?
+    end
+
+    def announce_updated_content_to_subscribed_fasp
+      super unless adult_mark?
+    end
+
+    def announce_deleted_content_to_subscribed_fasp
+      super unless adult_mark?
+    end
+
+    def announce_trends_to_subscribed_fasp
+      super unless adult_mark?
+    end
+
+    # never in the search index (the index would answer people without the gate)
+    def searchable_by
+      adult_mark? ? [] : super
+    end
+
+    # the mark of the copy follows the original (boost, quote), a reply to a marked post is marked; marked = at least sensitive
+    def ghostnode_apply_mark
+      source = [reblog, quote&.quoted_status, thread].compact.find(&:adult_mark)
+      if source && !adult_mark
+        self.adult_mark = true
+        @ghostnode_inherited = true
+      end
+      self.sensitive = true if adult_mark
+    end
+
+    def ghostnode_mark_needs_gate
+      errors.add(:adult_mark, :invalid) unless Ghostnode::Gate.adult?(account)
+    end
+
+    # after the flag changed (UpdateStatusService): counters, boosts, retraction / publication
+    def ghostnode_after_mark_change
+      Ghostnode::AdultView.internal do
+        if adult_mark
+          account&.decrement_count!(:statuses_count) unless direct_visibility?
+          thread&.decrement_count!(:replies_count) if in_reply_to_id.present? && distributable?
+          Ghostnode::AdultMark.retract(self)
+          reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }
+        else
+          account&.increment_count!(:statuses_count, status_created_at: created_at) unless direct_visibility?
+          thread&.increment_count!(:replies_count) if in_reply_to_id.present? && distributable?
+          reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: false) }
+          ActivityPub::DistributionWorker.perform_async(id)
+        end
+      end
+    rescue => e
+      Rails.logger.warn("ghostnode adult mark change: #{e.class}")
+    end
+  end
+end

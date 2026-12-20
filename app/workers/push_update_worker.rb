@@ -6,6 +6,7 @@ class PushUpdateWorker
 
   def perform(account_id, status_id, timeline_id = nil, options = {})
     @status      = Status.find(status_id)
+    return if @status.adult_mark? # GHOSTNODE (R5b): marked posts are never pushed to the streaming API
     @account_id  = account_id
     @timeline_id = timeline_id || "timeline:#{account_id}"
     @options     = options.symbolize_keys

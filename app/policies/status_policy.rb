@@ -3,6 +3,7 @@
 class StatusPolicy < ApplicationPolicy
   def show?
     return false if author.unavailable?
+    return false if record.adult_mark? && Ghostnode::AdultView.hidden? # GHOSTNODE (R5b): defence in depth, the default scope hides it already
 
     if requires_mention?
       owned? || mention_exists?

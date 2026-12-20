@@ -19,7 +19,7 @@ class ProcessHashtagsService < BaseService
   end
 
   def update_featured_tags!
-    return unless @status.distributable?
+    return unless @status.distributable? && !@status.adult_mark? # GHOSTNODE (R5b): marked posts are not counted for featured tags
 
     added_tags = @current_tags - @previous_tags
 

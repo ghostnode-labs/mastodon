@@ -10,6 +10,7 @@ class REST::StatusSerializer < ActiveModel::Serializer
              :uri, :url, :replies_count, :reblogs_count,
              :favourites_count, :quotes_count, :edited_at
 
+  attribute :adult_mark, if: -> { object.adult_mark? } # GHOSTNODE (R5b): the key exists only on marked posts (which only people behind the gate see)
   attribute :favourited, if: :current_user?
   attribute :reblogged, if: :current_user?
   attribute :muted, if: :current_user?

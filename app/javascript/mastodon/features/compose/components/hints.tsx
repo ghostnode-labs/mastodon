@@ -50,11 +50,24 @@ const selectIsFollowersReply = createAppSelector(
       : null,
 );
 
+// GHOSTNODE (R5b): a question, never a block: sensitive media without the 18+ mark (no external service, nothing leaves the browser)
+const selectAdultHint = createAppSelector(
+  [
+    (state) => !!state.meta.get('ghostnode_adult'),
+    (state) => !!state.compose.get('adult_mark'),
+    (state) => !!state.compose.get('sensitive'),
+    selectComposeAttachments,
+  ],
+  (available, marked, sensitive, attachments) =>
+    available && !marked && sensitive && attachments.length > 0,
+);
+
 export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
   const { count, missingAlt } = useAppSelector(
     selectComposeAttachmentsWithoutAlt,
   );
   const replyFollowersHandle = useAppSelector(selectIsFollowersReply);
+  const adultHint = useAppSelector(selectAdultHint);
 
   const lang = useAppSelector(
     (state) => state.compose.get('language') as string,
@@ -109,6 +122,18 @@ export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
         onDismiss={onDismiss}
         key='different-language'
       />,
+    );
+  }
+
+  if (adultHint) {
+    messages.push(
+      defaultWrapper(
+        <FormattedMessage
+          id='ghostnode.adult.hint'
+          defaultMessage='Is this 18+? Please mark it'
+        />,
+        'adult-hint',
+      ),
     );
   }
 

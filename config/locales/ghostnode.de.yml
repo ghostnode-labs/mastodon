@@ -17,3 +17,7 @@ de:
       removed: Entfernt.
       saved: Gespeichert.
       title: Server-Stufen
+  user_mailer:
+    warning:
+      categories:
+        ghostnode_unmarked_sensitive: Sonstiges

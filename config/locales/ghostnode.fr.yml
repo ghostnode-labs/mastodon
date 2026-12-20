@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+---
+fr:
+  user_mailer:
+    warning:
+      categories:
+        ghostnode_unmarked_sensitive: Autre

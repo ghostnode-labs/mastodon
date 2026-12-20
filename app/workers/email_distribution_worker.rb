@@ -23,6 +23,7 @@ class EmailDistributionWorker
     statuses = Status.without_replies
       .without_reblogs
       .public_visibility
+      .where(adult_mark: false) # GHOSTNODE (R5b)
       .where(id: @status_ids)
       .to_a
 

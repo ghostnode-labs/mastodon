@@ -9,9 +9,14 @@ import {
   ImageSquareIcon,
   ChartBarHorizontalIcon,
   WarningCircleIcon,
+  ShieldWarningIcon,
 } from '@phosphor-icons/react';
 
-import { addPoll, uploadCompose } from '@/mastodon/actions/compose';
+import {
+  addPoll,
+  changeComposeAdultMark,
+  uploadCompose,
+} from '@/mastodon/actions/compose';
 import { Button, IconButton } from '@/mastodon/components/button';
 import type { OnEmojiPick } from '@/mastodon/components/emoji/picker';
 import { EmojiPickerButton } from '@/mastodon/components/emoji/picker';
@@ -29,6 +34,38 @@ import {
   selectComposeHasAttachments,
   selectComposeType,
 } from './selectors';
+
+// GHOSTNODE (R5b): the switch exists only for people behind the gate (the meta key is sent only to them)
+const ComposeAdultSwitch: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const available = useAppSelector(
+    (state) => !!state.meta.get('ghostnode_adult'),
+  );
+  const marked = useAppSelector((state) => !!state.compose.get('adult_mark'));
+  const handleClick = useCallback(() => {
+    dispatch(changeComposeAdultMark());
+  }, [dispatch]);
+
+  if (!available) {
+    return null;
+  }
+
+  return (
+    <IconButton
+      size='sm'
+      icon={ShieldWarningIcon}
+      aria-pressed={marked}
+      className={marked ? classes.adultSwitchOn : undefined}
+      onClick={handleClick}
+    >
+      <span aria-hidden='true'>🔞 </span>
+      <FormattedMessage
+        id='ghostnode.adult.switch'
+        defaultMessage='18+ content'
+      />
+    </IconButton>
+  );
+};
 
 export const ComposeFooter: React.FC<{ onEmojiPick: OnEmojiPick }> = ({
   onEmojiPick,
@@ -77,6 +114,8 @@ export const ComposeFooter: React.FC<{ onEmojiPick: OnEmojiPick }> = ({
           defaultMessage='Add a poll'
         />
       </IconButton>
+
+      <ComposeAdultSwitch />
 
       <div className={classes.flexGrowWrap}>
         <span

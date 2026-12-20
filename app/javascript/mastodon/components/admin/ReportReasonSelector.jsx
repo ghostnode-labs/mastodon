@@ -10,6 +10,7 @@ import api from 'mastodon/api';
 import { injectIntl } from '../intl';
 
 const messages = defineMessages({
+  ghostnode_unmarked_sensitive: { id: 'ghostnode.adult.report_reason', defaultMessage: 'Not marked as 18+' }, // GHOSTNODE (R5b)
   legal: { id: 'report.categories.legal', defaultMessage: 'Legal' },
   other: { id: 'report.categories.other', defaultMessage: 'Other' },
   spam: { id: 'report.categories.spam', defaultMessage: 'Spam' },
@@ -153,6 +154,7 @@ class ReportReasonSelector extends PureComponent {
     return (
       <div className='report-reason-selector'>
         <Category id='other' text={intl.formatMessage(messages.other)} selected={category === 'other'} onSelect={this.handleSelect} disabled={disabled} />
+        {category === 'ghostnode_unmarked_sensitive' && <Category id='ghostnode_unmarked_sensitive' text={intl.formatMessage(messages.ghostnode_unmarked_sensitive)} selected onSelect={this.handleSelect} disabled={disabled} />}
         <Category id='legal' text={intl.formatMessage(messages.legal)} selected={category === 'legal'} onSelect={this.handleSelect} disabled={disabled} />
         <Category id='spam' text={intl.formatMessage(messages.spam)} selected={category === 'spam'} onSelect={this.handleSelect} disabled={disabled} />
         <Category id='violation' text={intl.formatMessage(messages.violation)} selected={category === 'violation'} onSelect={this.handleSelect} disabled={disabled || rules.length === 0}>

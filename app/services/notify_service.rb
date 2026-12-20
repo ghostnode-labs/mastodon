@@ -220,6 +220,8 @@ class NotifyService < BaseService
     @activity     = activity
     @notification = Notification.new(account: @recipient, type: type, activity: @activity)
 
+    return if Ghostnode::AdultNotifications.drop?(@notification, @recipient) # GHOSTNODE (R5b): marked posts only notify people behind the gate
+
     # For certain conditions we don't need to create a notification at all
     return if drop?
 

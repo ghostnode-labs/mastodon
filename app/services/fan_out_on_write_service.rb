@@ -20,7 +20,7 @@ class FanOutOnWriteService < BaseService
 
     fan_out_to_local_recipients!
     fan_out_to_public_recipients! if broadcastable?
-    fan_out_to_public_streams! if broadcastable?
+    fan_out_to_public_streams! if broadcastable? && !@status.adult_mark? # GHOSTNODE (R5b): marked posts never go to public streams
   end
 
   private
