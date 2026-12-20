@@ -18,6 +18,12 @@
 #      a Copyright / SPDX-FileCopyrightText line and a "Changes (YYYY-MM-DD):" line.
 #   4. Every path named in docs/upstream-patches.md must exist (modified/added) or be a deleted upstream file.
 #   5. docs/third-party.json must be valid JSON with the website's field format.
+#   Only the first column of table rows in docs/upstream-patches.md counts as "named", and the row needs a
+#   date (YYYY-MM-DD); backticked paths in prose do not count. The check reads the git index, so unstaged
+#   changes of tracked files are an error (run `git add` first).
+#
+#   bin/ghostnode-provenance --verify-manifest   also compare docs/upstream-manifest.txt with the base commit
+#                                                (needs the base commit in the clone; fails if it is missing)
 
 require 'json'
 require 'open3'
@@ -69,9 +75,29 @@ def read_manifest
   end
 end
 
-def listed_paths
+# Paths named in the first column of a table row of docs/upstream-patches.md => true if the row carries a date.
+def listed_rows
   abort("missing #{PATCHES}") unless File.exist?(PATCHES)
-  File.read(PATCHES).scan(/`([^`\s]+)`/).flatten.select { |t| t.include?('/') || t.include?('.') }.uniq
+  File.foreach(PATCHES).with_object({}) do |line, rows|
+    next unless (m = line.chomp.match(/\A\|\s*`([^`\s]+)`\s*\|(.*)\z/))
+
+    rows[m[1]] ||= false
+    rows[m[1]] = true if m[2].match?(/\b\d{4}-\d{2}-\d{2}\b/)
+  end
+end
+
+def unstaged_paths
+  git('diff', '--name-only').split("\n").reject(&:empty?)
+end
+
+def verify_manifest
+  full = git('rev-parse', '--verify', '--quiet', "#{BASE_COMMIT}^{commit}").strip
+  expected = tracked_blobs(full)
+  actual = read_manifest
+  return [] if expected == actual
+
+  diff = (expected.to_a - actual.to_a) + (actual.to_a - expected.to_a)
+  ["docs/upstream-manifest.txt does not match base commit #{full} (#{diff.size} differing entries, e.g. #{diff.first(3).map(&:last).join(', ')})"]
 end
 
 def head_lines(path, count)
@@ -88,7 +114,11 @@ def check
   errors = []
   manifest = read_manifest
   current = tracked_blobs
-  listed = listed_paths
+  rows = listed_rows
+  listed = rows.keys
+
+  unstaged_paths.each { |path| errors << "unstaged change (the check reads the git index; run git add first): #{path}" }
+  rows.each { |path, dated| errors << "docs/upstream-patches.md row without a date (YYYY-MM-DD): #{path}" unless dated }
 
   manifest.each do |path, blob|
     if !current.key?(path)
@@ -128,6 +158,7 @@ def check
   end
 
   errors.concat(check_third_party)
+  errors.concat(verify_manifest) if ARGV.include?('--verify-manifest')
   errors
 end
 
