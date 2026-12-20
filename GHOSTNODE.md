@@ -22,7 +22,9 @@ version is always this repository, branch `ghostnode`.
 - `docs/upstream-manifest.txt` - blob ids of all upstream files at the base (unchanged files need no header).
 - `docs/upstream-patches.md` - **every** file the fork changed or added, with date and reason (AGPL section 5 a).
 - `docs/third-party.json` - sources and licences in the website's field format (shown on the website page "GhostSocials").
-- `docs/us-integrations.md` - US / third-party integrations and their defaults (all off unless the operator enables them).
+- `docs/us-integrations.md` - US / third-party integrations and their defaults (all off unless the operator enables them; the
+  upstream software update check goes through a US CDN and is switched off by the root-script role, stage R8).
+- `docs/branding.md` - Mastodon trade mark policy summary and the Mastodon logos/mascots/texts to replace (stage R3).
 - Check: `ruby bin/ghostnode-provenance` (and `reuse lint`); CI job `.github/workflows/ghostnode-provenance.yml`. Ported code from other
   projects needs the header `Copyright` / `SPDX-License-Identifier` / `Ported-from:` / `Changes (YYYY-MM-DD):`.
 - Every change of an upstream file must be added to `docs/upstream-patches.md` in the same commit.
