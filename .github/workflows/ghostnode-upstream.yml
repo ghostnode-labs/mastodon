@@ -31,10 +31,14 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      issues: read # only to skip a tag that already has an issue
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1' # never run LFS downloads for upstream content
     outputs:
       found: ${{ steps.find.outputs.found }}
       tag: ${{ steps.find.outputs.tag }}
       status: ${{ steps.merge.outputs.status }}
+      sha: ${{ steps.merge.outputs.sha }}
       security: ${{ steps.sec.outputs.security }}
       files: ${{ steps.merge.outputs.files }}
     steps:
@@ -48,6 +52,8 @@ jobs:
         id: find
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ -n "${INPUT_TAG:-}" ]; then
@@ -65,6 +71,16 @@ jobs:
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Conflict/push failure/error leave no branch: without this check the schedule would open the same issue every day.
+          # A manual run (workflow_dispatch) always tries again.
+          if [ "$EVENT" = schedule ]; then
+            titles="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=all&labels=upstream&per_page=100" --jq '.[].title' || true)"
+            if printf '%s\n' "$titles" | grep -qF -e "Upstream $tag " -e "Upstream $tag:"; then
+              echo "An issue for $tag exists already; start the workflow by hand to try again."
+              echo "found=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           echo "found=true" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -76,8 +92,10 @@ jobs:
           TAG: ${{ steps.find.outputs.tag }}
         run: |
           set -euo pipefail
-          body="$(gh api "repos/mastodon/mastodon/releases/tags/$TAG" --jq '.body // ""' 2>/dev/null || true)"
-          if printf '%s' "$body" | grep -qiE 'security|CVE-[0-9]|GHSA-'; then
+          # Only a hint for the issue label; the SECURITY marker of the release tag is set by the lead (runbook section 3).
+          if ! body="$(gh api "repos/mastodon/mastodon/releases/tags/$TAG" --jq '.body // ""')"; then
+            echo "security=unknown" >> "$GITHUB_OUTPUT"
+          elif printf '%s' "$body" | grep -qiE 'security|CVE-[0-9]|GHSA-'; then
             echo "security=true" >> "$GITHUB_OUTPUT"
           else
             echo "security=false" >> "$GITHUB_OUTPUT"
@@ -100,14 +118,17 @@ jobs:
           esac
           if git push origin "HEAD:refs/heads/auto/upstream-$TAG"; then
             echo "status=$status" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           else
             # Most likely: GitHub refuses workflow changes pushed with a GITHUB_TOKEN. The lead merges by hand then.
             echo "status=push_failed" >> "$GITHUB_OUTPUT"
           fi
+          # Paths come from upstream: random delimiter, so a path line can never end the block and set other outputs.
+          eof="GN_EOF_$(openssl rand -hex 16)"
           {
-            echo "files<<GN_EOF"
-            head -n 100 "$RUNNER_TEMP/report.txt" 2>/dev/null || true
-            echo "GN_EOF"
+            echo "files<<$eof"
+            head -n 100 "$RUNNER_TEMP/report.txt" 2>/dev/null | grep -vF "$eof" || true
+            echo "$eof"
           } >> "$GITHUB_OUTPUT"
 
   # Job 2: runs upstream code (bundle, yarn, specs) with a read-only token and without stored credentials.
@@ -164,7 +185,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: auto/upstream-${{ needs.merge.outputs.tag }}
+          ref: ${{ needs.merge.outputs.sha }} # exactly the commit the merge job pushed
           fetch-depth: 0
           persist-credentials: false
 
@@ -189,7 +210,12 @@ jobs:
       - name: Ruby from .ruby-version
         uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
-          bundler-cache: true
+          # No Actions cache here: a scheduled run is scoped to the default branch, whose caches every branch can restore;
+          # a job that runs not yet reviewed upstream code must not write them.
+          bundler-cache: false
+
+      - name: Gems
+        run: bundle install --jobs 4
 
       - name: Node from .nvmrc
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -253,6 +279,7 @@ jobs:
           set -euo pipefail
           labels=(upstream)
           [ "$SECURITY" = true ] && labels+=(security)
+          [ "$SECURITY" = unknown ] && labels+=(needs-work)
           case "$STATUS" in
             clean)
               if [ "$T_RESULT" = success ]; then
@@ -271,8 +298,10 @@ jobs:
               title="Upstream $TAG: Fehler"; state="Der Merge-Job ist mit einem Fehler beendet worden (siehe Lauf)."
               labels+=(needs-work) ;;
           esac
-          if [ "$SECURITY" = true ]; then
-            sec="Die Release-Notes erwähnen Sicherheit (security, CVE oder GHSA): Sicherheitsrelease, Server installiert in der nächsten Nacht, nachdem der Tag mit \`SECURITY: yes\` gesetzt ist."
+          if [ "$SECURITY" = unknown ]; then
+            sec="Die Release-Notes konnten nicht gelesen werden: Sicherheit bitte selbst in den Release-Notes prüfen (der Lead entscheidet über \`SECURITY: yes\`)."
+          elif [ "$SECURITY" = true ]; then
+            sec="Die Release-Notes erwähnen Sicherheit (security, CVE oder GHSA) – nur ein Hinweis aus der Textsuche. Erst wenn der Opus-Review eine Sicherheitskorrektur bestätigt, setzt der Lead im Tag \`SECURITY: yes\`; dann installiert der Server in der nächsten Nacht."
           else
             sec="Die Release-Notes erwähnen keine Sicherheit: normales Release, Server installiert in der Nacht zum Freitag."
           fi
