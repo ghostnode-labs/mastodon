@@ -838,6 +838,7 @@
   "footer.terms_of_service_short": "Terms",
   "form_error.blank": "Field cannot be blank.",
   "form_field.optional": "(optional)",
+  "ghostnode.footer.version": "GhostSozial v{ours} – based on Mastodon v{upstream}",
   "hashtag.browse": "Browse posts in #{hashtag}",
   "hashtag.browse_from_account": "Browse posts from @{name} in #{hashtag}",
   "hashtag.column_header.tag_mode.all": "and {additional}",

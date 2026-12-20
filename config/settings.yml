@@ -2,7 +2,7 @@
 # important settings can be changed from the admin interface.
 
 defaults: &defaults
-  site_title: Mastodon
+  site_title: GhostSozial # GhostNode fork: product name (docs/branding.md)
   site_short_description: ''
   site_description: ''
   site_extended_description: ''
@@ -38,7 +38,7 @@ defaults: &defaults
   landing_page: 'trends'
   opt_in_server_directory: false
   opt_in_server_recommendation: false
-  wrapstodon: true
+  wrapstodon: false # GhostNode fork: annual report ("Wrapstodon") off by default (docs/branding.md)
 
 development:
   <<: *defaults

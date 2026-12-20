@@ -10,7 +10,7 @@ export const WordmarkLogo: React.FC = () => (
   <WordmarkLogoSvg
     className='logo logo--wordmark'
     role='img'
-    aria-label='Mastodon'
+    aria-label='GhostSozial'
   />
 );
 
@@ -23,11 +23,11 @@ export const IconLogo: React.FC<React.ComponentPropsWithRef<'svg'>> = ({
     viewBox='0 0 79 79'
     className={classNames('logo logo--icon', className)}
     role={role}
-    aria-label={role !== 'presentation' ? 'Mastodon' : undefined}
+    aria-label={role !== 'presentation' ? 'GhostSozial' : undefined}
     {...otherProps}
   />
 );
 
 export const SymbolLogo: React.FC = () => (
-  <img src={logo} alt='Mastodon' className='logo logo--icon' />
+  <img src={logo} alt='GhostSozial' className='logo logo--icon' />
 );

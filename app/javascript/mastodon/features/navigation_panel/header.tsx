@@ -106,21 +106,15 @@ export const LogoLockup: React.FC<{
       className={classNames(classes.lockupLink, className)}
       id={getNavigationSkipLinkId()}
     >
-      {customAppIcon && (
+      {/* GhostNode fork (R3): own GhostSozial symbol when no app icon is set; no "powered by Mastodon" (docs/branding.md) */}
+      {customAppIcon ? (
         <img src={customAppIcon} alt='' className={classes.lockupIcon} />
+      ) : (
+        <IconLogo role='presentation' className={classes.lockupIcon} />
       )}
       <span className={classes.lockupContent}>
         <span className={classes.lockupName}>
           {siteName ?? title ?? domain}
-        </span>
-        <span className={classes.lockupPoweredBy}>
-          <FormattedMessage
-            id='navigation_bar.powered_by_mastodon'
-            defaultMessage='powered by {logo}Mastodon'
-            values={{
-              logo: <IconLogo role='presentation' />,
-            }}
-          />
         </span>
       </span>
     </Link>

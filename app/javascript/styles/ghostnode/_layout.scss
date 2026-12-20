@@ -1,0 +1,177 @@
+/* SPDX-License-Identifier: AGPL-3.0-only – Copyright © GhostNode Labs */
+
+/* GhostNode-Oberfläche, Etappe R3: volle Breite zwischen den Leisten, 4-Spalten-Raster (Masonry).
+ * Eigene Umsetzung für GhostNode Labs (Regeln: ghostsozials CLAUDE.md „Layout“, docs/PLAN.md §6a). Kein Mastodon- oder
+ * Pixelfed-CSS kopiert; nur das Aufbau-Prinzip (Leiste | Inhalt | optionale Leiste) und die Klassennamen/Variablen von
+ * Mastodon werden angesprochen. Die Karten-Technik (feste Zeileneinheit + gemessene Spannweite) steht in
+ * app/javascript/ghostnode/layout/masonry.ts.
+ *
+ * Raster: vier gleiche Spalten (2 schmal, 1 am Telefon) nach der Breite der Inhaltsfläche (Container „column“ aus
+ * features/ui/components/columns_area); Karten sz-s|m|l|xl über data-gn-size (Standard: Beitrag m, alles andere xl).
+ */
+
+// Feeds that become a masonry grid (the media tab keeps its own square tiles, see below)
+$gn-feed: ".item-list[role='feed']:not(.account-gallery__container)";
+
+:root {
+  --gn-gap: 16px;
+  --gn-card-radius: 14px;
+  --gn-sidebar-w: 0px;
+}
+
+/* Breite der linken Leiste für Fenster (Modals), damit sie zwischen den Leisten liegen: Leiste | Fenster | rechts frei */
+@media (width >= 760px) {
+  html:has([data-collapsed]) {
+    --gn-sidebar-w: var(--main-navigation-width, 288px);
+  }
+
+  html:has([data-collapsed='true']) {
+    --gn-sidebar-w: var(--main-navigation-width-collapsed, 64px);
+  }
+}
+
+/* ---- Raster der Zeitleisten (Start, lokal, Profil, Listen, Hashtags, Benachrichtigungen …) */
+#{$gn-feed} {
+  --gn-cols: 1;
+  --gn-s: 1;
+  --gn-m: 1;
+  --gn-l: 1;
+  --gn-xl: 1;
+
+  display: grid;
+  grid-template-columns: repeat(var(--gn-cols), minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  align-items: start;
+  gap: var(--gn-gap);
+  padding: var(--gn-gap);
+  box-sizing: border-box;
+}
+
+/* mit JavaScript: Zeilen von 4px, Karten messen ihre Höhe selbst (masonry.ts); Abstand steckt in der Spannweite */
+#{$gn-feed}[data-gn-masonry] {
+  grid-auto-rows: 4px;
+  row-gap: 0;
+  align-items: start;
+}
+
+#{$gn-feed}[data-gn-masonry] > * {
+  margin-bottom: 0;
+  align-self: start;
+}
+
+@container column (width >= 560px) {
+  #{$gn-feed} {
+    --gn-cols: 2;
+    --gn-s: 1;
+    --gn-m: 2;
+    --gn-l: 2;
+    --gn-xl: 2;
+  }
+}
+
+@container column (width >= 960px) {
+  #{$gn-feed} {
+    --gn-cols: 4;
+    --gn-s: 1;
+    --gn-m: 2;
+    --gn-l: 3;
+    --gn-xl: 4;
+  }
+}
+
+#{$gn-feed} > [data-gn-size='s'] {
+  grid-column: span var(--gn-s);
+}
+
+#{$gn-feed} > [data-gn-size='m'] {
+  grid-column: span var(--gn-m);
+}
+
+#{$gn-feed} > [data-gn-size='l'] {
+  grid-column: span var(--gn-l);
+}
+
+#{$gn-feed} > [data-gn-size='xl'] {
+  grid-column: 1 / -1;
+}
+
+/* ohne JavaScript (kein data-gn-size): Beiträge zwei Spalten, Rest volle Breite */
+#{$gn-feed} > article:not([data-gn-size]) {
+  grid-column: span var(--gn-m);
+}
+
+#{$gn-feed} > :not(article, [data-gn-size]) {
+  grid-column: 1 / -1;
+}
+
+/* ---- Karten: Beitrag als eigene Fläche mit Rand und Radius (GhostNode-Tokens aus _theme.scss) */
+#{$gn-feed} > article {
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--gn-card-radius);
+}
+
+#{$gn-feed} > article:focus-within {
+  border-color: var(--color-border-brand);
+}
+
+#{$gn-feed} > article .status__wrapper,
+#{$gn-feed} > article .status {
+  border-bottom: 0;
+}
+
+/* Mediengalerie (Profil → Medien): Kacheln, eine Spalte je Kachel, quadratisch */
+.account-gallery__container {
+  --gn-cols: 2;
+
+  display: grid;
+  grid-template-columns: repeat(var(--gn-cols), minmax(0, 1fr));
+  gap: var(--gn-gap);
+  padding: var(--gn-gap);
+  box-sizing: border-box;
+}
+
+@container column (width >= 560px) {
+  .account-gallery__container {
+    --gn-cols: 3;
+  }
+}
+
+@container column (width >= 960px) {
+  .account-gallery__container {
+    --gn-cols: 4;
+  }
+}
+
+.account-gallery__container .media-gallery__item {
+  border-radius: var(--gn-card-radius);
+  overflow: hidden;
+}
+
+.account-gallery__container .load-more,
+.account-gallery__container .timeline-hint {
+  grid-column: 1 / -1;
+}
+
+/* ---- Fenster (Modals) liegen zwischen den Leisten: die linke Leiste bleibt sichtbar und bedienbar */
+.modal-root__overlay,
+.modal-root__container {
+  inset-inline-start: var(--gn-sidebar-w);
+}
+
+.modal-root__container {
+  width: calc(100% - var(--gn-sidebar-w));
+  max-width: calc(100vw - var(--gn-sidebar-w));
+}
+
+.modal-root__modal {
+  max-width: calc(100vw - var(--gn-sidebar-w));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-root__overlay {
+    transition: none;
+  }
+}

@@ -2,9 +2,10 @@ import { FormattedMessage } from 'react-intl';
 
 import { Link } from 'react-router-dom';
 
+// GhostNode fork: version line "GhostSozial v… – based on Mastodon v…"
+import { VersionLine } from '@/ghostnode/components/version_line';
 import {
   domain,
-  version,
   source_url,
   statusPageUrl,
   profile_directory as canProfileDirectory,
@@ -79,27 +80,10 @@ export const LinkFooter: React.FC<{
           )}
         </ul>
       </section>
+      {/* GhostNode fork: no joinmastodon.org links, version line with GhostSozial first (docs/branding.md) */}
       <section>
-        <h2 className={classes.heading}>Mastodon:</h2>
+        <h2 className={classes.heading}>GhostSozial:</h2>
         <ul className={classes.list}>
-          <li>
-            <a href='https://joinmastodon.org' target='_blank' rel='noopener'>
-              <FormattedMessage id='footer.about' defaultMessage='About' />
-              <span className='sr-only'> Mastodon</span>
-            </a>
-          </li>
-          <li>
-            <a
-              href='https://joinmastodon.org/apps'
-              target='_blank'
-              rel='noopener'
-            >
-              <FormattedMessage
-                id='footer.get_app'
-                defaultMessage='Get the app'
-              />
-            </a>
-          </li>
           <li>
             <Link to='/keyboard-shortcuts'>
               <FormattedMessage
@@ -116,7 +100,9 @@ export const LinkFooter: React.FC<{
               />
             </a>
           </li>
-          <li className={classes.version}>v{version}</li>
+          <li className={classes.version}>
+            <VersionLine />
+          </li>
         </ul>
       </section>
     </footer>
