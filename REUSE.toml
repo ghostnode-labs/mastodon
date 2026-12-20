@@ -111,6 +111,7 @@ path = [
   "docs/upstream-patches.md",
   "docs/third-party.json",
   "docs/us-integrations.md",
+  "docs/branding.md",
   ".github/workflows/ghostnode-provenance.yml",
   "app/lib/ghostnode_sso.rb",
   "app/lib/ghostnode/**",

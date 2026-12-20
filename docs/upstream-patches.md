@@ -89,6 +89,7 @@ Provenance and review only, no behaviour change of the running server.
 | `docs/upstream-patches.md` | 2026-12-20 | This file |
 | `docs/third-party.json` | 2026-12-20 | Source/licence entries in the website field format (shown on the website page "GhostSocials") |
 | `docs/us-integrations.md` | 2026-12-20 | Review of US/third-party integrations and their defaults |
+| `docs/branding.md` | 2026-12-20 | Mastodon trade mark policy summary and the list of Mastodon logos, mascots and texts to replace (input for stage R3) |
 | `bin/ghostnode-provenance` | 2026-12-20 | Provenance check (this file's counterpart) |
 | `spec/ghostnode/us_integrations_defaults_spec.rb` | 2026-12-20 | Spec: US/third-party integrations are off by default |
 | `.github/workflows/ghostnode-provenance.yml` | 2026-12-20 | Lightweight CI job: provenance check + `reuse lint` (publishes nothing) |
