@@ -104,6 +104,9 @@ module Paperclip
 
   class GifTranscoder < Paperclip::Processor
     def make
+      # GHOSTNODE fork (R4): a still GIF of a local upload is kept, but without comment/application/plain-text extensions
+      return ::Ghostnode::GifMetadata.stripped_tempfile(@file.path, File.basename(@file.path, '.*')) if !needs_convert? && strip_metadata?
+      # END GHOSTNODE
       return File.open(@file.path) unless needs_convert?
 
       final_file = Paperclip::Transcoder.make(file, options, attachment)
@@ -122,5 +125,11 @@ module Paperclip
     def needs_convert?
       GifReader.animated?(file.path)
     end
+
+    # GHOSTNODE fork (R4): same rule as Paperclip::LazyThumbnail#needs_metadata_stripping? (only own uploads)
+    def strip_metadata?
+      attachment.instance.respond_to?(:local?) && attachment.instance.local?
+    end
+    # END GHOSTNODE
   end
 end

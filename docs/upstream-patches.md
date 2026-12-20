@@ -387,7 +387,9 @@ Upstream specs that check Mastodon texts or the annual report were adapted to th
 Profile grid (media tab, from R3), albums (own tables `ghost_albums`, `ghost_album_items`, web UI, ActivityPub collections), Discover grid,
 images per post from configuration (`GHOSTNODE_MAX_MEDIA_ATTACHMENTS`, at most 10), alt text reminder. Idea source: Pixelfed v0.15.2 (AGPL-3.0-only,
 read only, no code copied; see `docs/third-party.json`). Metadata (EXIF/GPS) stripping is upstream behaviour (`Paperclip::VipsLazyThumbnail`), proved by
-`spec/ghostnode/media_hardening_spec.rb` (model) and `spec/ghostnode/photo_upload_spec.rb` (upload path `/api/v2/media`).
+`spec/ghostnode/media_hardening_spec.rb` (model) and `spec/ghostnode/photo_upload_spec.rb` (upload path `/api/v2/media`) for JPEG and by
+`spec/ghostnode/photo_metadata_spec.rb` for PNG, WebP and GIF. Review fix: upstream stores a **still GIF byte for byte** (comment, XMP and other
+application extensions survived); `Ghostnode::GifMetadata` now rewrites still GIFs of local uploads (fail closed: unparsable GIFs are refused).
 
 | File | Date | What / why |
 | --- | --- | --- |
@@ -408,6 +410,7 @@ read only, no code copied; see `docs/third-party.json`). Metadata (EXIF/GPS) str
 | `app/javascript/mastodon/locales/ja.json` | 2026-12-20 | R4: same |
 | `app/javascript/styles/application.scss` | 2026-12-20 | R4: Imports `ghostnode/photos` |
 | `db/schema.rb` | 2026-12-20 | R4: Tables `ghost_albums`, `ghost_album_items` (additive), schema version |
+| `lib/paperclip/gif_transcoder.rb` | 2026-12-20 | R4 review: still GIFs of local uploads go through `Ghostnode::GifMetadata` (comment/application/plain-text extensions and data after the trailer removed) instead of being stored unchanged |
 | `db/migrate/20261221130000_create_ghost_album_tables.rb` | 2026-12-20 | R4: Additive migration of the album tables |
 | `app/lib/ghostnode/photos.rb` | 2026-12-20 | R4: Image limit from configuration, rules for public grids and federation |
 | `app/lib/ghostnode/photo_feed.rb` | 2026-12-20 | R4: Query of the Discover grid |
@@ -437,3 +440,6 @@ read only, no code copied; see `docs/third-party.json`). Metadata (EXIF/GPS) str
 | `spec/ghostnode/photo_albums_spec.rb` | 2026-12-20 | R4: Spec albums (model, REST, ActivityPub, actor) |
 | `spec/ghostnode/photo_discover_spec.rb` | 2026-12-20 | R4: Spec Discover grid |
 | `spec/ghostnode/photo_upload_spec.rb` | 2026-12-20 | R4: Spec EXIF/GPS stripping and 10 images on the upload path |
+| `app/lib/ghostnode/gif_metadata.rb` | 2026-12-20 | R4 review: metadata removal for still GIF uploads (own code after the GIF89a specification) |
+| `spec/ghostnode/photo_metadata_spec.rb` | 2026-12-20 | R4 review: Spec metadata removal for PNG, WebP, still and animated GIF; HEIC/AVIF stay refused |
+| `spec/ghostnode/photo_limit_spec.rb` | 2026-12-20 | R4 review: Spec image limit for remote posts and edits with 20 images and for local edits |
