@@ -101,6 +101,7 @@ module Ghostnode
         return Result.new(false, 'bad_request', false) unless SUB_RE.match?(sub.to_s) && AREAS.include?(area)
 
         key = gate_key(sub, area)
+        good_key = last_good_key(sub) # computed BEFORE the call: an answer that crosses a user.changed lands under the old epoch
         if cache
           cached = read_json(key)
           return Result.new(cached['ok'] == true, cached['reason'].to_s, false) if cached && fresh?(cached, cached['ttl'].to_i)
@@ -112,7 +113,7 @@ module Ghostnode
         ttl = cache ? answer['ttl'].to_i.clamp(0, GATE_TTL_MAX) : 0
         note_site_ok!
         write_json(key, { 'ok' => ok, 'reason' => reason, 'at' => now, 'ttl' => ttl }, 60) if ttl.positive?
-        write_json(last_good_key(sub), { 'at' => now }, WRITE_MAX_AGE + 60) if ok && area == 'write'
+        write_json(good_key, { 'at' => now }, WRITE_MAX_AGE + 60) if ok && area == 'write'
         Result.new(ok, reason, false)
       rescue SiteApi::Error => e
         Rails.logger.warn("ghostnode gate #{area}: #{e.class}")

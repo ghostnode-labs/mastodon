@@ -58,6 +58,11 @@ RSpec.describe Ghostnode::SiteApi, :ghostnode do
     it 'is not configured with a short secret' do
       ClimateControl.modify(GHOSTSOZIALS_SITE_SECRET: 'short') { expect(described_class.configured?).to be false }
     end
+
+    it 'is not configured with a placeholder secret (fewer than 16 different characters, same rule as the website)' do
+      ClimateControl.modify(GHOSTSOZIALS_SITE_SECRET: 'a' * 64) { expect(described_class.configured?).to be false }
+      ClimateControl.modify(GHOSTSOZIALS_SITE_SECRET: 'CHANGE_ME' * 6) { expect(described_class.configured?).to be false }
+    end
   end
 
   describe '.call' do
