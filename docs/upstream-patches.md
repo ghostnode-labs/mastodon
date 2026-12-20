@@ -158,3 +158,34 @@ Added files (own code, AGPL-3.0-only):
 | `spec/ghostnode/audit_spec.rb` | 2026-12-20 | Audit entries and worker |
 | `spec/ghostnode/oidc_config_spec.rb` | 2026-12-20 | PKCE/state/nonce/alg against the real strategy |
 | `spec/ghostnode/oidc_login_e2e_spec.rb` | 2026-12-20 | GhostID sign-in through the real Rails stack (callback path, session mark, gate); runs only when booted with the strict OIDC env |
+
+## Stage R7 "Clubs and events" (2026-12-21)
+
+Clubs and events stay in the GhostNode website; GhostSocials publishes the public clubs that switched on "im Fediverse" through one local service
+account each (`actor_type: Service`, user name `club_<slug>`, no user, no login) that posts the club's public events. Decision A of
+`ghostsozials/docs/clubs-r7.md` (no Group actors). The website sends `club.sync` (only `{club, op}`), the state is fetched through the signed
+`club.list` / `club.events` answers. Switch off: `GHOSTNODE_CLUBS=false`. Env as in R1b (website API); nothing new.
+
+Modified upstream files:
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `config/sidekiq.yml` | 2026-12-21 | One scheduler entry `ghostnode_club_reconcile` (every 30 minutes): safety net for missed `club.sync` messages |
+| `db/schema.rb` | 2026-12-21 | Tables `ghost_club_accounts`, `ghost_club_events` (additive migration below) |
+
+Added files (own code, AGPL-3.0-only):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `db/migrate/20261221120000_create_ghost_club_tables.rb` | 2026-12-21 | Additive: which website club = which service account, which event = which post |
+| `app/models/ghostnode/club_account.rb` | 2026-12-21 | Model of `ghost_club_accounts` |
+| `app/models/ghostnode/club_event.rb` | 2026-12-21 | Model of `ghost_club_events` |
+| `app/lib/ghostnode/clubs.rb` | 2026-12-21 | Fetch (club.list/club.events), strict field checks, account create/update/suspend, event posts (create/edit/delete), reconcile with brake |
+| `app/lib/ghostnode/club_mark.rb` | 2026-12-21 | Prepended to `Account`: a club service account (local, no user, row in `ghost_club_accounts`) counts as confirmed/approved, so profile, actor and API are not 404 (upstream treats every userless local account as unconfirmed) |
+| `app/workers/ghostnode/club_sync_worker.rb` | 2026-12-21 | Sidekiq job started by `club.sync` |
+| `app/workers/ghostnode/club_reconcile_worker.rb` | 2026-12-21 | Scheduler job: compare all published clubs with the website |
+| `config/initializers/ghostnode_clubs.rb` | 2026-12-21 | Prepends `Ghostnode::ClubMark` to `Account` (account.rb stays untouched) |
+| `app/lib/ghostnode/site_events.rb` | 2026-12-21 | (own file from R1b) `club.sync` now starts the sync job |
+| `spec/ghostnode/clubs_spec.rb` | 2026-12-21 | Account, posts, edits, removal, reconcile, SSRF, text neutralisation, actor/WebFinger/API/admin visibility, follow |
+| `spec/ghostnode/site_events_spec.rb` | 2026-12-21 | (R1b spec) `club.sync` starts the job, kill switch |
+| `spec/fixtures/ghostnode/sozapi_vectors.json` | 2026-12-21 | (R1b file) new vectors for `club.list`, `club.events`, `club.sync` (same file as on the website) |

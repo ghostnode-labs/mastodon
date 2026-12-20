@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -702,6 +702,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
     t.datetime "viewed_at"
     t.integer "year", null: false
     t.index ["account_id", "year"], name: "index_generated_annual_reports_on_account_id_and_year", unique: true
+  end
+
+  create_table "ghost_club_accounts", force: :cascade do |t|
+    t.bigint "club_id", null: false
+    t.bigint "account_id", null: false
+    t.string "slug", default: "", null: false
+    t.string "state", default: "active", null: false
+    t.string "fingerprint", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_ghost_club_accounts_on_account_id", unique: true
+    t.index ["club_id"], name: "index_ghost_club_accounts_on_club_id", unique: true
+  end
+
+  create_table "ghost_club_events", force: :cascade do |t|
+    t.bigint "club_id", null: false
+    t.bigint "event_id", null: false
+    t.bigint "status_id"
+    t.datetime "ends_at", null: false
+    t.string "fingerprint", default: "", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["club_id", "event_id"], name: "index_ghost_club_events_on_club_id_and_event_id", unique: true
   end
 
   create_table "global_follow_recommendations", primary_key: "account_id", force: :cascade do |t|
@@ -1461,13 +1484,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120000) do
     t.integer "collection_limit", default: 10, null: false
     t.string "color", default: "", null: false
     t.datetime "created_at", null: false
-    t.string "ghostnode_badge_shortcode"
     t.boolean "highlighted", default: false, null: false
     t.string "name", default: "", null: false
     t.bigint "permissions", default: 0, null: false
     t.integer "position", default: 0, null: false
     t.boolean "require_2fa", default: false, null: false
     t.datetime "updated_at", null: false
+    t.string "ghostnode_badge_shortcode"
   end
 
   create_table "username_blocks", force: :cascade do |t|

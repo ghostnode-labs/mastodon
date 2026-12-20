@@ -47,12 +47,14 @@ module Ghostnode
       {}
     end
 
-    # validate only (clubs arrive in stage R7)
+    # Stage R7: the website says "club X changed" (op is only a hint). The state is fetched through the signed club.list /
+    # club.events answers by Ghostnode::ClubSyncWorker; nothing of this message ends up in a post or account.
     def club_sync(params)
       club = params['club']
       raise BadRequest, 'bad_club' unless club.is_a?(Integer) && club.positive?
       raise BadRequest, 'bad_op' unless %w(upsert remove).include?(params['op'])
 
+      Ghostnode::ClubSyncWorker.perform_async(club) if Ghostnode::Clubs.enabled?
       {}
     end
 

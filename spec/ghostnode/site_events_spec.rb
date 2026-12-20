@@ -115,13 +115,21 @@ RSpec.describe 'Ghostnode /siteapi', :ghostnode, type: :request do
   end
 
   describe 'club.sync' do
-    it 'validates only' do
-      send_siteapi('club.sync', { 'club' => 7, 'op' => 'upsert' })
+    it 'validates and starts the club sync (only the club number goes into the job, never data of the message)' do
+      send_siteapi('club.sync', { 'club' => 7, 'op' => 'upsert', 'name' => 'ignored' })
       expect(response).to have_http_status(200)
+      expect(Ghostnode::ClubSyncWorker.jobs.pluck('args')).to eq [[7]]
       send_siteapi('club.sync', { 'club' => '7', 'op' => 'upsert' })
       expect(response).to have_http_status(400)
       send_siteapi('club.sync', { 'club' => 7, 'op' => 'drop' })
       expect(response).to have_http_status(400)
+      expect(Ghostnode::ClubSyncWorker.jobs.size).to eq 1
+    end
+
+    it 'answers but starts nothing when clubs are switched off' do
+      ClimateControl.modify(GHOSTNODE_CLUBS: 'false') { send_siteapi('club.sync', { 'club' => 7, 'op' => 'remove' }) }
+      expect(response).to have_http_status(200)
+      expect(Ghostnode::ClubSyncWorker.jobs).to be_empty
     end
   end
 end

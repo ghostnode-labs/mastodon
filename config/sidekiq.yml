@@ -12,6 +12,10 @@
 :scheduler:
   :listened_queues_only: true
   :schedule:
+    ghostnode_club_reconcile:
+      every: ['30m', first_in: '10m']
+      class: Ghostnode::ClubReconcileWorker
+      queue: scheduler
     scheduled_statuses_scheduler:
       every: '5m'
       class: Scheduler::ScheduledStatusesScheduler
