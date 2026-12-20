@@ -1,0 +1,27 @@
+name: GhostNode provenance
+# Checks only; publishes nothing. See docs/upstream-patches.md and bin/ghostnode-provenance.
+on:
+  push:
+    branches:
+      - 'ghostnode'
+      - 'work/**'
+  pull_request:
+    branches:
+      - 'ghostnode'
+
+permissions:
+  contents: read
+
+jobs:
+  provenance:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Provenance check
+        run: ruby bin/ghostnode-provenance
+      - name: REUSE lint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reuse"
+          "$RUNNER_TEMP/reuse/bin/pip" install --quiet reuse==5.1.1
+          "$RUNNER_TEMP/reuse/bin/reuse" lint
