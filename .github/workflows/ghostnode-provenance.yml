@@ -21,7 +21,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch the upstream base commit (docs/upstream-base.txt) for the manifest check
-        run: git fetch --no-tags --depth=1 origin "$(grep -v '^#' docs/upstream-base.txt | awk 'NF {print $2; exit}')"
+        run: |
+          sha="$(grep -v '^#' docs/upstream-base.txt | awk 'NF {print $2; exit}')"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "docs/upstream-base.txt: no full commit id"; exit 1; }
+          git fetch --no-tags --depth=1 origin "$sha"
       - name: Provenance check
         run: ruby bin/ghostnode-provenance --verify-manifest
       - name: REUSE lint
