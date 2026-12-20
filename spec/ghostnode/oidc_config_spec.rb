@@ -13,23 +13,27 @@ RSpec.describe Ghostnode::OidcConfig do
                         authorization_endpoint: 'https://site.example/oauth/authorize', token_endpoint: 'https://site.example/oauth/token',
                         userinfo_endpoint: 'https://site.example/oauth/userinfo', jwks_uri: 'https://site.example/oauth/jwks' } }
   end
-  let(:env) { { 'GHOSTNODE_GATE' => 'true', 'OMNIAUTH_ONLY' => 'true' } }
 
   describe '.harden!' do
     it 'turns PKCE, nonce, state, RS256 and the callback path on and keeps the S256 default' do
-      options = described_class.harden!(base_options.deep_dup.merge(pkce: false, send_nonce: false, response_type: 'code'), web_domain: web_domain, env: env)
+      options = described_class.harden!(base_options.deep_dup.merge(pkce: false, send_nonce: false, response_type: 'code'), web_domain: web_domain)
       expect(options).to include(pkce: true, send_nonce: true, send_state: true, require_state: true, client_signing_alg: :RS256, response_type: 'code', callback_path: '/auth/oidc/callback')
       expect(options).to_not have_key(:pkce_options)
     end
 
     it 'refuses (fail closed) when something does not fit' do
-      expect { described_class.harden!(base_options.deep_dup, web_domain: web_domain, env: env.merge('OMNIAUTH_ONLY' => 'false')) }.to raise_error(ArgumentError, /OMNIAUTH_ONLY/)
-      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:redirect_uri] = 'https://social.example/auth/auth/openid_connect/callback' }, web_domain: web_domain, env: env) }.to raise_error(ArgumentError, /exactly/)
-      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:redirect_uri] = 'http://social.example/auth/oidc/callback' }, web_domain: web_domain, env: env) }.to raise_error(ArgumentError)
-      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:issuer] = 'http://site.example' }, web_domain: web_domain, env: env) }.to raise_error(ArgumentError, /https/)
-      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:jwks_uri] = 'http://site.example/jwks' }, web_domain: web_domain, env: env) }.to raise_error(ArgumentError, /jwks_uri/)
-      expect { described_class.harden!(base_options.deep_dup.merge(response_type: 'id_token'), web_domain: web_domain, env: env) }.to raise_error(ArgumentError, /code/)
-      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options].delete(:secret) }, web_domain: web_domain, env: env) }.to raise_error(ArgumentError, /SECRET/)
+      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:redirect_uri] = 'https://social.example/auth/auth/openid_connect/callback' }, web_domain: web_domain) }.to raise_error(ArgumentError, /exactly/)
+      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:redirect_uri] = 'http://social.example/auth/oidc/callback' }, web_domain: web_domain) }.to raise_error(ArgumentError)
+      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:issuer] = 'http://site.example' }, web_domain: web_domain) }.to raise_error(ArgumentError, /https/)
+      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options][:jwks_uri] = 'http://site.example/jwks' }, web_domain: web_domain) }.to raise_error(ArgumentError, /jwks_uri/)
+      expect { described_class.harden!(base_options.deep_dup.merge(response_type: 'id_token'), web_domain: web_domain) }.to raise_error(ArgumentError, /code/)
+      expect { described_class.harden!(base_options.deep_dup.tap { |o| o[:client_options].delete(:secret) }, web_domain: web_domain) }.to raise_error(ArgumentError, /SECRET/)
+    end
+
+    it 'does not need OMNIAUTH_ONLY (the gate closes local sign-up and password sessions; the password form stays for emergencies)' do
+      ClimateControl.modify(OMNIAUTH_ONLY: 'false') do
+        expect { described_class.harden!(base_options.deep_dup, web_domain: web_domain) }.to_not raise_error
+      end
     end
 
     it 'is only active with GHOSTNODE_GATE=true' do
@@ -41,7 +45,7 @@ RSpec.describe Ghostnode::OidcConfig do
   describe 'the strategy with these options' do
     let(:rsa) { OpenSSL::PKey::RSA.generate(2048) }
     let(:rsa_other) { OpenSSL::PKey::RSA.generate(2048) }
-    let(:options) { described_class.harden!(base_options.deep_dup, web_domain: web_domain, env: env) }
+    let(:options) { described_class.harden!(base_options.deep_dup, web_domain: web_domain) }
     let(:app) do
       opts = options
       Rack::Builder.new do

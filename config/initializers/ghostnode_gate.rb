@@ -23,3 +23,11 @@ end
 Rails.application.config.to_prepare do
   Admin::ActionLog.include(Ghostnode::AuditHook)
 end
+
+# Mark every new web session with how it was created ('oidc' = GhostID sign-in, 'local' = password form). Ghostnode::Gate refuses
+# local sessions except for the emergency accounts. Stored in the Rails session (encrypted and signed cookie), cleared on sign-out.
+Warden::Manager.after_set_user except: :fetch do |_user, warden, opts|
+  next unless opts[:scope] == :user
+
+  warden.raw_session[Ghostnode::Gate::LOGIN_KEY] = Ghostnode::Gate.login_method_for(warden.env)
+end

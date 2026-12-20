@@ -120,9 +120,22 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
   end
 
   describe 'web sessions' do
+    # a session created by the GhostID sign-in (the Warden hook marks it 'oidc')
+    def sign_in_with_ghostid(user)
+      allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
+      sign_in user
+    end
+
+    it 'lets a GhostID session through when the website says yes' do
+      stub_open_site
+      sign_in_with_ghostid user
+      get '/settings/profile'
+      expect(response).to have_http_status(200)
+    end
+
     it 'refuses a banned account on web pages' do
       stub_site { |act, _b| act == 'gate.check' ? { 'ok' => false, 'reason' => 'banned', 'ttl' => 15 } : { 'ok' => true } }
-      sign_in user
+      sign_in_with_ghostid user
       get '/settings/profile'
       expect(response).to have_http_status(403)
       expect(response.body).to_not include('<form')
@@ -133,6 +146,101 @@ RSpec.describe 'Ghostnode gate in requests', :ghostnode, type: :request do
       sign_in user
       delete '/auth/sign_out'
       expect(response).to have_http_status(:redirect)
+    end
+  end
+
+  describe 'password sign-in and emergency access' do
+    let(:password) { 'emergency-test-password' }
+    let(:otp_user) { Fabricate(:user, password: password, otp_required_for_login: true, otp_secret: User.generate_otp_secret) }
+
+    def password_sign_in(account_user, otp: true)
+      post '/auth/sign_in', params: { user: { email: account_user.email, password: password } }
+      post '/auth/sign_in', params: { user: { otp_attempt: account_user.current_otp } } if otp
+    end
+
+    it 'refuses and ends a password session of a GhostID account (no way around the GhostID sign-in)' do
+      stub_open_site
+      linked = Fabricate(:user, password: password)
+      Identity.create!(user: linked, provider: 'openid_connect', uid: '42')
+      password_sign_in(linked, otp: false)
+      get '/settings/profile'
+      expect(response).to have_http_status(403)
+      expect(response.body).to_not include('<form')
+      expect(linked.session_activations.count).to eq 0
+      get '/settings/profile'
+      expect(response).to redirect_to('/auth/sign_in') # session ended
+    end
+
+    it 'refuses a password session of an emergency account without local 2FA' do
+      stub_open_site
+      plain = Fabricate(:user, password: password)
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: plain.id.to_s) do
+        password_sign_in(plain, otp: false)
+        get '/settings/profile'
+        expect(response).to have_http_status(403)
+      end
+    end
+
+    it 'lets the emergency account (root list + local 2FA) in with password and 2FA while the website is down, also into admin, and audits it' do
+      stub_request(:post, site_url).to_timeout
+      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: "7, #{otp_user.id}") do
+        password_sign_in(otp_user)
+        expect(response).to have_http_status(:redirect)
+        get '/settings/profile'
+        expect(response).to have_http_status(200)
+        get '/admin/settings/branding'
+        expect(response).to have_http_status(200)
+        expect(Ghostnode::AuditWorker.jobs.map { |j| j['args'].first['action'] }).to include('gate.emergency')
+        expect(Ghostnode::Gate.adult?(otp_user.account)).to be false # 18+ never opens without the website
+      end
+    end
+
+    it 'lets the website decide for an emergency account with GhostID while the website answers' do
+      stub_open_site(gates: { admin: { 'ok' => false, 'reason' => 'forbidden', 'ttl' => 15 } })
+      Identity.create!(user: otp_user, provider: 'openid_connect', uid: '42')
+      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: otp_user.id.to_s) do
+        password_sign_in(otp_user)
+        get '/admin/settings/branding'
+        expect(response).to have_http_status(403)
+        get '/settings/profile'
+        expect(response).to have_http_status(200)
+      end
+    end
+
+    it 'lets an emergency account with GhostID into admin while the website is down (GhostID session), audited' do
+      Identity.create!(user: otp_user, provider: 'openid_connect', uid: '42')
+      otp_user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      stub_request(:post, site_url).to_timeout
+      ClimateControl.modify(GHOSTNODE_EMERGENCY_USER_IDS: otp_user.id.to_s) do
+        allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
+        sign_in otp_user
+        get '/admin/settings/branding'
+        expect(response).to have_http_status(200)
+        expect(Ghostnode::AuditWorker.jobs.map { |j| j['args'].first['action'] }).to eq ['gate.emergency'] # once per 10 minutes
+        get '/admin/settings/branding'
+        expect(Ghostnode::AuditWorker.jobs.size).to eq 1
+      end
+    end
+
+    it 'gives nobody else the emergency pass while the website is down' do
+      stub_request(:post, site_url).to_timeout
+      user.update!(role: UserRole.find_by(name: 'Owner') || Fabricate(:user_role, name: 'Owner', permissions: UserRole::FLAGS[:administrator]))
+      allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
+      sign_in user
+      get '/admin/settings/branding'
+      expect(response).to have_http_status(503)
+    end
+
+    it 'keeps local sign-up closed on the web and in the API' do
+      stub_open_site
+      get '/auth/sign_up'
+      expect(response).to have_http_status(403)
+      app_token = Fabricate(:accessible_access_token, resource_owner_id: nil, scopes: 'read write')
+      post '/api/v1/accounts', headers: { 'Authorization' => "Bearer #{app_token.token}" },
+                               params: { username: 'newbie', email: 'newbie@example.com', password: '12345678', agreement: 'true', locale: 'de' }
+      expect(response).to have_http_status(403)
     end
   end
 

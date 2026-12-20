@@ -107,6 +107,11 @@ Modified upstream files (marked `GHOSTNODE` in the code):
 | `app/controllers/application_controller.rb` | 2026-12-20 | One line: `include Ghostnode::Gate` (before_action `ghostnode_gate!`: access/write/moderate/admin gate of the website for every signed-in request) |
 | `config/initializers/3_omniauth.rb` | 2026-12-20 | `require_relative` of `Ghostnode::OidcConfig` and one line that hardens the OpenID Connect options (PKCE S256, nonce, state, RS256, exact redirect, only GhostID) when `GHOSTNODE_GATE=true` |
 
+Only GhostID: local sign-up (web + API) is closed and local password sessions are refused while the gate is on (sessions are marked
+`oidc`/`local` by a Warden hook in `config/initializers/ghostnode_gate.rb`). Emergency access for the owner: `GHOSTNODE_EMERGENCY_USER_IDS`
+(local user ids, root-only env) + local 2FA → password form `/auth/sign_in?lokal=1`; the website decides whenever it answers, otherwise the
+account passes (never 18+) and every pass is audited (`gate.emergency`, level security). `OMNIAUTH_ONLY` is therefore not required.
+
 Added files (own code, AGPL-3.0-only):
 
 | File | Date | What / why |
@@ -128,3 +133,4 @@ Added files (own code, AGPL-3.0-only):
 | `spec/ghostnode/site_events_spec.rb` | 2026-12-20 | `/siteapi`: session revocation, state, replay |
 | `spec/ghostnode/audit_spec.rb` | 2026-12-20 | Audit entries and worker |
 | `spec/ghostnode/oidc_config_spec.rb` | 2026-12-20 | PKCE/state/nonce/alg against the real strategy |
+| `spec/ghostnode/oidc_login_e2e_spec.rb` | 2026-12-20 | GhostID sign-in through the real Rails stack (callback path, session mark, gate); runs only when booted with the strict OIDC env |

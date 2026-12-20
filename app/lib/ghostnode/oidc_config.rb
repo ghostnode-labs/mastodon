@@ -9,8 +9,9 @@
 #   * state (send_state/require_state, compared with the session value) and nonce (send_nonce, id_token nonce) always on
 #   * id_token: only RS256 (client_signing_alg), signature from the website's JWKS, iss exact, aud = client id, exp
 #   * the redirect address is exactly https://<web domain>/auth/oidc/callback (callback_path + one route in config/initializers/ghostnode_gate.rb)
-#   * local registration and password login are off: OMNIAUTH_ONLY=true is required, and Ghostnode::Gate refuses every
-#     account without a GhostID identity
+#   * local registration and password sessions are refused by Ghostnode::Gate (sign-up closed, sessions marked by how they were
+#     created), so OMNIAUTH_ONLY is not required: the password form stays reachable as the owner's emergency way in
+#     (GHOSTNODE_ONE_CLICK_SSO, /auth/sign_in?lokal=1) and works only for GHOSTNODE_EMERGENCY_USER_IDS with local 2FA
 # Invalid or missing settings raise at boot: better no sign-in than a weak one (fail closed).
 module Ghostnode
   module OidcConfig
@@ -27,9 +28,8 @@ module Ghostnode
     end
 
     # Hardens the options hash (modified in place and returned); raises ArgumentError when something does not fit.
-    def harden!(options, web_domain:, env: ENV)
+    def harden!(options, web_domain:)
       problems = []
-      problems << 'OMNIAUTH_ONLY=true is required (no local registration, no password login)' unless env['OMNIAUTH_ONLY'] == 'true'
       problems << 'OIDC_ISSUER must be an https address' unless options[:issuer].to_s.start_with?('https://')
       problems << 'OIDC_CLIENT_ID is missing' if options.dig(:client_options, :identifier).to_s.empty?
       problems << 'OIDC_CLIENT_SECRET is missing' if options.dig(:client_options, :secret).to_s.empty?
