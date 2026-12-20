@@ -19,8 +19,10 @@ module Ghostnode
       account.numeric_ap_id? ? ap_account_ghost_album_url(account.id, album.id, **args) : account_ghost_album_url(account, album.id, **args)
     end
 
+    # Web page of the album. /@user/albums/:id would fall into upstream's remote_accounts route and answer HTTP 404
+    # (the page renders, but crawlers and other servers see "not found"); /albums/:id is served by the web app with 200.
     def album_url(album)
-      "#{account_url(album.account)}/albums/#{album.id}"
+      "#{root_url}albums/#{album.id}"
     end
 
     def status_uri(status)

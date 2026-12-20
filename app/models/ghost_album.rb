@@ -49,10 +49,22 @@ class GhostAlbum < ApplicationRecord
 
   # Posts of this album in the saved order, visible to +viewer+ (nil = not signed in). Posts are removed from the list
   # when the viewer must not see them (StatusPolicy: private posts only for followers, blocks, direct posts).
+  # All posts belong to the album owner, so the StatusPolicy answer for public/unlisted posts is the same for every post, and
+  # "owner or follower" is the same for every private post; only mentions differ per private post. Computed once per call
+  # (an album list would otherwise ask the database for every single post).
   def statuses_for(viewer)
     return [] unless visible_to?(viewer)
 
-    ordered_statuses.select { |status| StatusPolicy.new(viewer, status).show? }
+    shared = {}
+    ordered_statuses.select do |status|
+      if status.public_visibility? || status.unlisted_visibility?
+        shared.fetch(:open) { shared[:open] = StatusPolicy.new(viewer, status).show? }
+      elsif status.private_visibility?
+        shared.fetch(:follower) { shared[:follower] = owner_or_follower?(viewer) } || StatusPolicy.new(viewer, status).show?
+      else
+        StatusPolicy.new(viewer, status).show?
+      end
+    end
   end
 
   # Posts for the public ActivityPub collection: only public/unlisted posts of an album that is public/unlisted itself.
@@ -98,6 +110,10 @@ class GhostAlbum < ApplicationRecord
   end
 
   private
+
+  def owner_or_follower?(viewer)
+    viewer.present? && (viewer.id == account_id || viewer.following?(account))
+  end
 
   def ordered_statuses
     ids = items.pluck(:status_id)
