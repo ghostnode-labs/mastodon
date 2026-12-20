@@ -214,6 +214,27 @@ RSpec.describe 'Ghostnode moderation areas', :ghostnode, type: :request do
       expect(mount_ok?(otp_user)).to be false
     end
 
+    it 'opens only for a GhostID session, never for a local password session of the same admin' do
+      stub_open_site
+      give_role(user, admin_role)
+      sign_in user # local password session ('local' mark)
+      get '/sidekiq'
+      expect(response.status).to be_in([403, 404]) # not mounted; the catch-all route then ends the local session
+      sign_in user
+      get '/pghero'
+      expect(response.status).to be_in([403, 404])
+    end
+
+    it 'opens for a GhostID session of an admin of the website, audited' do
+      stub_open_site(user: { 'level' => 'admin' }) # the sign-in sync keeps the admin role
+      give_role(user, admin_role)
+      allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
+      sign_in user
+      get '/sidekiq'
+      expect(response).to have_http_status(200)
+      expect(Ghostnode::AuditWorker.jobs.map { |j| j['args'].first['action'] }).to include('gate.devops')
+    end
+
     it 'is bound to the routes (no mount without the check)' do
       stub_open_site(gates: no_admin)
       give_role(user, admin_role)

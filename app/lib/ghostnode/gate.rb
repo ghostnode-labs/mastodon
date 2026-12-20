@@ -197,9 +197,7 @@ module Ghostnode
         note_site_ok!
         write_json(key, { 'ok' => ok, 'reason' => ok ? '' : 'forbidden', 'at' => now }, 60)
         Result.new(ok, ok ? '' : 'forbidden', false)
-      rescue SiteApi::Error
-        Result.new(false, 'unreachable', true)
-      rescue
+      rescue # SiteApi::Error and everything else: no verified answer
         Result.new(false, 'unreachable', true)
       end
 
@@ -234,12 +232,35 @@ module Ghostnode
         end
 
         result = check(sub, 'admin')
-        return true if result.ok?
+        if result.ok?
+          audit_devops(user, sub)
+          return true
+        end
 
         audit_emergency(user, sub, 'devops', 'unreachable') if result.unreachable && emergency
         result.unreachable && emergency
       rescue
         false
+      end
+
+      # /sidekiq and /pghero are mounted outside every controller, so the gate's sign-in rule is checked here as well: only a
+      # GhostID web session (marked 'oidc' by the Warden hook) or an emergency account - never a local password session of a
+      # GhostID account (an old Mastodon password must not open the job and database consoles without the website's 2FA).
+      def devops_session?(request)
+        return true unless enabled?
+
+        user = request.env['warden']&.user(:user)
+        !user.nil? && (request.session[LOGIN_KEY] == 'oidc' || emergency_user?(user))
+      rescue
+        false
+      end
+
+      # every use of /sidekiq or /pghero goes to the website's audit log (at most once per account and 10 minutes)
+      def audit_devops(user, sub)
+        first = with_redis { |r| r.set("ghostnode:devops:#{user.id}", '1', nx: true, ex: EMERGENCY_AUDIT_SECONDS) }
+        Ghostnode::Audit.write(action: 'gate.devops', target: "user:#{user.id}", sub: sub, level: 'security') if first
+      rescue
+        nil
       end
 
       # Writing is allowed on an answer that is at most 5 minutes old, and only while the website itself answered within 5 minutes.

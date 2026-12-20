@@ -22,8 +22,10 @@ Rails.application.routes.draw do
   get 'health', to: 'health#show'
 
   authenticate :user, ->(user) { Ghostnode::Gate.devops_allowed?(user) } do # GHOSTNODE: website decides (fail closed), see docs/upstream-patches.md
-    mount Sidekiq::Web, at: 'sidekiq', as: :sidekiq
-    mount PgHero::Engine, at: 'pghero', as: :pghero
+    constraints(->(request) { Ghostnode::Gate.devops_session?(request) }) do # GHOSTNODE: GhostID session only, see docs/upstream-patches.md
+      mount Sidekiq::Web, at: 'sidekiq', as: :sidekiq
+      mount PgHero::Engine, at: 'pghero', as: :pghero
+    end
   end
 
   use_doorkeeper do
