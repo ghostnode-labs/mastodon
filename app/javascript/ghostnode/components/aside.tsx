@@ -259,11 +259,16 @@ export const GhostAside: React.FC<{ onHide: () => void }> = ({ onHide }) => {
   );
 };
 
-/** Small button to bring the bar back (shown only while it is hidden and the grid layout is active). */
+/** Slim strip (own grid track) with the button that brings the bar back; it never covers content. */
 export const GhostAsideShowButton: React.FC<{ onShow: () => void }> = ({
   onShow,
 }) => (
-  <button type="button" className="gn-aside-show" onClick={onShow}>
-    <FormattedMessage id="ghostnode.aside.show" defaultMessage="Show sidebar" />
-  </button>
+  <div className="gn-aside-rail">
+    <button type="button" className="gn-aside-show" onClick={onShow}>
+      <FormattedMessage
+        id="ghostnode.aside.show"
+        defaultMessage="Show sidebar"
+      />
+    </button>
+  </div>
 );

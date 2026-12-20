@@ -6,6 +6,7 @@
 
 :root {
   --gn-aside-w: 320px;
+  --gn-aside-rail-w: 52px;
 }
 
 .gn-aside {
@@ -51,11 +52,25 @@
   }
 }
 
+.gn-aside-rail {
+  grid-column: 3;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  justify-content: center;
+  height: 100dvh;
+  padding: var(--gn-gap) 4px;
+  box-sizing: border-box;
+}
+
+/* senkrechter Knopf im eigenen Streifen: Trefferfläche mindestens 44 x 120 px, verdeckt keinen Inhalt */
 .gn-aside-show {
-  position: fixed;
-  z-index: 5;
-  inset-block-end: 16px;
-  inset-inline-end: 16px;
+  writing-mode: vertical-rl;
+  min-width: 44px;
+  min-height: 120px;
+  max-height: 220px;
+  padding: 12px 8px;
   background: var(--color-bg-secondary);
 }
 
@@ -145,11 +160,15 @@
   html:has([data-gn-aside='on']) {
     --gn-aside-offset: var(--gn-aside-w);
   }
+
+  html:has([data-gn-aside='rail']) {
+    --gn-aside-offset: var(--gn-aside-rail-w, 52px);
+  }
 }
 
 @media (width < 760px) {
   .gn-aside,
-  .gn-aside-show {
+  .gn-aside-rail {
     display: none;
   }
 }

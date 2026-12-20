@@ -46,6 +46,8 @@ export const ColumnsArea: React.FC<{
   const ghostAside = useGhostAside(isSidebarCollapsed);
   const { setVisible: setAsideVisible } = ghostAside;
   const showGhostAside = signedIn && !isMobile && ghostAside.visible;
+  // 'rail' = bar hidden: a slim strip with the show button keeps its own track, so it never covers content
+  const asideState = showGhostAside ? 'on' : signedIn && !isMobile ? 'rail' : 'off';
   const hideAside = useCallback(() => {
     setAsideVisible(false);
   }, [setAsideVisible]);
@@ -72,7 +74,7 @@ export const ColumnsArea: React.FC<{
         ref={ref}
         className={classes.root}
         data-collapsed={isSidebarCollapsed}
-        data-gn-aside={showGhostAside ? 'on' : 'off'} // GhostNode fork
+        data-gn-aside={asideState} // GhostNode fork
       >
         <div className={classes.navigationWrapper}>
           <NavigationPanel

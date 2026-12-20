@@ -18,7 +18,7 @@ RSpec.describe 'Instances' do
 
         expect(response.parsed_body)
           .to be_present
-          .and include(title: 'Mastodon')
+          .and include(title: 'GhostSozial')
           .and include_api_versions
           .and include_configuration_limits
       end
@@ -36,7 +36,7 @@ RSpec.describe 'Instances' do
 
         expect(response.parsed_body)
           .to be_present
-          .and include(title: 'Mastodon')
+          .and include(title: 'GhostSozial')
           .and include_api_versions
           .and include_configuration_limits
       end
@@ -44,6 +44,7 @@ RSpec.describe 'Instances' do
 
     context 'when wrapstodon is enabled' do
       before do
+        Setting.wrapstodon = true # GhostNode fork: off by default
         travel_to Time.utc(2025, 12, 20)
       end
 

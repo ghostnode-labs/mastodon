@@ -105,6 +105,7 @@ RSpec.describe 'API V1 Annual Reports' do
 
       context 'when the feature is enabled and time is within window' do
         before do
+          Setting.wrapstodon = true # GhostNode fork: off by default
           travel_to Time.utc(2025, 12, 20)
 
           # Define the ID manually as it is otherwise handled by the database, which is not affected by `travel_to`
@@ -128,6 +129,7 @@ RSpec.describe 'API V1 Annual Reports' do
 
       context 'when the feature is enabled but we are out of the time window' do
         before do
+          Setting.wrapstodon = true # GhostNode fork: off by default
           travel_to Time.utc(2025, 6, 20)
 
           # Define the ID manually as it is otherwise handled by the database, which is not affected by `travel_to`
@@ -176,6 +178,7 @@ RSpec.describe 'API V1 Annual Reports' do
 
       context 'when the feature is enabled and time is within window' do
         before do
+          Setting.wrapstodon = true # GhostNode fork: off by default
           travel_to Time.utc(2025, 12, 20)
 
           status = Fabricate(:status, visibility: :public, account: user.account)

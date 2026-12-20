@@ -358,3 +358,27 @@ Full width between the sidebars, 4-column masonry, own GhostNode placeholder art
 | `app/javascript/mastodon/components/account_header/index.tsx` | 2026-12-20 | R3: Avatar link gets an accessible name (axe `link-name`) |
 | `app/javascript/mastodon/features/navigation_panel/footer_links.tsx` | 2026-12-20 | R3: `data-ghostnode-footer` marker for larger link hit targets |
 | `app/javascript/mastodon/components/scrollable_list/index.jsx` | 2026-12-20 | R3: "load more" and "new items" controls inside the feed sit in an `<article>` (axe `aria-required-children`) |
+
+### R3 test fixes (2026-12-20)
+
+Upstream specs that check Mastodon texts or the annual report were adapted to the intended behaviour (product name "GhostSozial", "Wrapstodon" off by default). No assertion was loosened: the same checks run against the new values.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `spec/system/about_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/follower_accounts_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/following_accounts_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/home_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/privacy_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/statuses_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/tags_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/system/terms_of_service_spec.rb` | 2026-12-20 | R3: the `noscript` text of the web app names "GhostSozial" instead of "Mastodon" |
+| `spec/requests/remote_accounts_spec.rb` | 2026-12-20 | R3: same `noscript` text |
+| `spec/requests/api/v2/instance_spec.rb` | 2026-12-20 | R3: expected title "GhostSozial"; context "wrapstodon enabled" sets `Setting.wrapstodon = true` (fork default is off) |
+| `spec/requests/manifest_spec.rb` | 2026-12-20 | R3: expected manifest name "GhostSozial" |
+| `spec/requests/well_known/node_info_spec.rb` | 2026-12-20 | R3: expected node name "GhostSozial" |
+| `spec/requests/api/v1/annual_reports_spec.rb` | 2026-12-20 | R3: contexts "feature enabled" set `Setting.wrapstodon = true` (fork default is off) |
+| `app/javascript/mastodon/features/ui/components/columns_area/index.tsx` | 2026-12-20 | R3: hidden right sidebar leaves a slim own grid track (`data-gn-aside="rail"`) with the "Show sidebar" button instead of a floating button over the content |
+| `app/javascript/mastodon/features/ui/components/columns_area/styles.module.scss` | 2026-12-20 | R3: grid track of the rail |
+| `app/javascript/ghostnode/components/aside.tsx` | 2026-12-20 | R3: show button inside the rail |
+| `app/javascript/styles/ghostnode/_aside.scss` | 2026-12-20 | R3: rail and button styles (44 px hit area, visible focus) |

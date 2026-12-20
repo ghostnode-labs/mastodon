@@ -7,7 +7,7 @@ RSpec.describe 'Privacy policy page' do
     visit privacy_policy_path
 
     expect(page)
-      .to have_css('noscript', text: /Mastodon/)
+      .to have_css('noscript', text: /GhostSozial/)
       .and have_css('body', class: 'app-body')
   end
 end
