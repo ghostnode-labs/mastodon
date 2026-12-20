@@ -8,7 +8,7 @@ Stand 2026-12-20. Gilt für den Fork `ghostnode-labs/mastodon`, Zweig `ghostnode
 
 Der Workflow `.github/workflows/ghostnode-upstream.yml` läuft täglich (und von Hand über „Run workflow“, optional mit `tag`):
 
-1. Er sucht bei `mastodon/mastodon` das neueste **stabile** Release (`vX.Y.Z`, nie rc/beta), das neuer ist als die Basis in `docs/upstream-base.txt`.
+1. Er sucht bei `mastodon/mastodon` das nächste **stabile** Release (`vX.Y.Z`, nie rc/beta), das neuer ist als die Basis in `docs/upstream-base.txt`: zuerst das neueste Patch-Release derselben Reihe (bei Basis 5.0.4 also 5.0.x – Sicherheitskorrekturen kommen als Patch-Releases und warten so nie hinter einem großen Minor-Update), sonst das neueste Release überhaupt.
 2. Gibt es eins und existiert der Zweig `auto/upstream-vX.Y.Z` noch nicht, entsteht dieser Zweig aus `ghostnode`, der Tag wird hineingemergt (`bin/ghostnode-upstream merge`), und es werden aktualisiert: `docs/upstream-base.txt`, `docs/upstream-manifest.txt`, die Basis-Angaben in `README.md`, `GHOSTNODE.md`, `REUSE.toml`, `docs/third-party.json` und ein datierter Abschnitt in `docs/upstream-patches.md`.
 3. Der Test-Job (nur Lesezugriff) führt Provenance-Prüfung, `reuse lint`, `assets:precompile` und die **volle RSpec-Suite** (PostgreSQL + Redis) aus.
 4. Der Bericht-Job legt ein **Issue** an (kein Pull Request): „Upstream vX.Y.Z bereit“, „… Konflikte“, „… Tests fehlgeschlagen“ oder „… Push abgelehnt“. Label `upstream`, bei Sicherheitshinweisen in den Release-Notes (security, CVE, GHSA) zusätzlich `security`, bei Handlungsbedarf `needs-work`.
@@ -20,7 +20,10 @@ Der Workflow fasst `ghostnode` und `main` nie an und braucht nur das automatisch
 - **Konflikte:** der Zweig enthält nur einen Commit mit `docs/upstream-conflicts.md` (Pfadliste); gemergt wurde nichts.
 - **Push abgelehnt:** der Zweig existiert nicht; der Lead führt Schritt 2 unten lokal aus.
 - Der Zeitplan läuft nur, wenn die Datei auch auf dem **Standardzweig** (`main`) des Forks liegt.
-- Mehrere neue Releases auf einmal: es wird nur das neueste gemergt (es enthält die älteren). Ältere `auto/upstream-*`-Zweige und -Issues schließt/löscht der Lead nach dem Merge.
+- Mehrere neue Patch-Releases auf einmal: es wird nur das neueste der Reihe gemergt (es enthält die älteren). Ältere `auto/upstream-*`-Zweige und -Issues schließt/löscht der Lead nach dem Merge.
+- **Minor-/Major-Releases** taggt Upstream auf `main`, die Patch-Releases auf `stable-X.Y`; der Tag enthält deshalb die Basis-Commits nicht (nur gemeinsame Geschichte). Das Werkzeug erlaubt das, rechne aber mit Konflikten (z. B. `CHANGELOG.md`, Versionsdateien) und einem größeren Review.
+- **Kein doppeltes Issue:** gibt es zu einem Tag schon ein Issue (offen oder geschlossen, Label `upstream`), überspringt der tägliche Lauf ihn. Ein neuer Versuch (z. B. nach „Fehler“) nur von Hand über „Run workflow“.
+- **Label `security` ist nur ein Hinweis** aus einer Textsuche in den Release-Notes (security/CVE/GHSA), kann falsch positiv oder (bei ungewöhnlicher Formulierung) falsch negativ sein; konnte der Workflow die Release-Notes nicht lesen, steht das im Issue. Die Automatik setzt **nie** `SECURITY: yes` – das tut nur der Lead (Abschnitt 3).
 
 ## 2. Ablauf für Lead und Helfer
 
@@ -69,6 +72,19 @@ SECURITY: yes
 - Vor jeder Installation `ghostnode backup`, danach Gesundheitsprüfung; bei Fehlern Rückfall auf den vorherigen Tag.
 - Die Serverrolle installiert nur Tags `ghostsozial-v*`, nie `auto/*`-Zweige oder `ghostnode` direkt.
 
-## 5. Selbsttest der Automatik
+## 5. Einschalten (einmalig, nur der Lead, mit eigenen Zugangsdaten)
 
-`bin/ghostnode-upstream-dryrun` (nach dem Committen) baut lokal ein Fake-Upstream mit neuem Release, rc-Tag, Workflow-Änderung und einem Konflikt und prüft die ganze Merge-Logik ohne Netzwerk. Bei Änderungen an `bin/ghostnode-upstream` immer laufen lassen.
+1. **Workflow auf `main` legen:** Zeitpläne laufen nur aus dem Standardzweig. `.github/workflows/ghostnode-upstream.yml` als eigenen kleinen Commit auf `main` des Forks bringen (gleicher Inhalt wie auf `ghostnode`; bei jeder Änderung beide Stände angleichen – maßgeblich für den Zeitplan ist `main`, für „Run workflow“ der gewählte Zweig). Skript, Basisdatei und Manifest liest der Workflow immer aus `ghostnode`.
+2. **Actions im Fork einschalten** (Forks starten mit ausgeschalteten Workflows). Vorher prüfen, welche Upstream-Workflows auf `main` liegen (z. B. `build-nightly`, `crowdin-*`, `codeql` mit Zeitplänen/Secrets): nicht benötigte unter „Actions → Workflow → Disable workflow“ abschalten, sonst laufen sie mit und schlagen fehl. GitHub pausiert Zeitpläne nach 60 Tagen ohne Aktivität im Repository – dann wieder einschalten.
+3. **Issues im Fork einschalten** (bei Forks standardmäßig aus); sonst scheitert der Bericht-Job. Die Issues sind öffentlich wie der Fork – sie enthalten nur Tag, Zweig, Pfade und den Lauf, keine Geheimnisse.
+4. **Einstellungen → Actions → General:** „Workflow permissions“ auf **Read** (die Jobs fordern ihre Rechte selbst an), „Allow GitHub Actions to create and approve pull requests“ **aus**.
+5. **Rulesets (wichtig):** der Merge-Job hat `contents: write`; ohne Regeln könnte dieser Token jeden Zweig und jeden Tag schreiben. Deshalb:
+   - Tag-Ruleset für `ghostsozial-v*`: Anlegen, Ändern, Löschen nur für die Besitzerin/den Lead (Bypass-Liste), **nicht** für GitHub Actions. So kann keine Automatik ein installierbares Release (oder `SECURITY: yes`) erzeugen.
+   - Branch-Ruleset für `ghostnode` und `main`: kein Force-Push, kein Löschen, Änderungen nur durch die Besitzerin/den Lead (GitHub Actions nicht in der Bypass-Liste).
+   - Empfehlung für R8: Tags signieren (`git tag -s`) und die Serverrolle die Signatur prüfen lassen.
+6. **Push-Grenze kennen:** GitHub lehnt Pushes mit `GITHUB_TOKEN` ab, wenn **ein Commit im Push** eine Datei unter `.github/workflows/` ändert – das gilt wahrscheinlich auch für die übernommenen Upstream-Commits, nicht nur für den Endstand. Dann meldet das Issue „Push abgelehnt“ und der Lead merged lokal (Abschnitt 2, Schritt 2). Ein Token mit Workflow-Recht (PAT/GitHub-App) wird bewusst **nicht** hinterlegt.
+7. Erster Test: „Run workflow“ mit `tag` leer auf `main` starten; erwartet „No newer stable upstream release“, solange es kein neueres Release gibt.
+
+## 6. Selbsttest der Automatik
+
+`bin/ghostnode-upstream-dryrun` (nach dem Committen) baut lokal ein Fake-Upstream mit neuem Release, rc-Tag, Workflow-Änderung, einem Konflikt und einem Minor-Release ohne die Basis-Commits und prüft die ganze Merge-Logik ohne Netzwerk. Bei Änderungen an `bin/ghostnode-upstream` immer laufen lassen.
