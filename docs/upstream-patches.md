@@ -94,3 +94,17 @@ Provenance and review only, no behaviour change of the running server.
 | `spec/ghostnode/us_integrations_defaults_spec.rb` | 2026-12-20 | Spec: US/third-party integrations are off by default |
 | `.github/workflows/ghostnode-provenance.yml` | 2026-12-20 | Lightweight CI job: provenance check + `reuse lint` (publishes nothing) |
 | `GHOSTNODE.md` | 2026-12-20 | Modified in R0: pointer to the project home, provenance section (see also above) |
+
+## Automatic upstream merge (2026-12-20)
+
+Automation for new Mastodon releases; no behaviour change of the running server. Runbook: `docs/upstream-runbook.md`.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `docs/upstream-base.txt` | 2026-12-20 | Upstream base (tag + commit), read by the provenance check and the upstream merge tool |
+| `bin/ghostnode-upstream` | 2026-12-20 | Finds the newest stable upstream tag and merges it (bookkeeping: base, manifest, docs) |
+| `bin/ghostnode-upstream-dryrun` | 2026-12-20 | Local dry run of the merge logic against fixtures (no network) |
+| `.github/workflows/ghostnode-upstream.yml` | 2026-12-20 | Daily check for a new stable upstream release; prepares branch `auto/upstream-vX.Y.Z` and an issue (never touches `ghostnode` or `main`) |
+| `docs/upstream-runbook.md` | 2026-12-20 | How the lead and helpers take over an `auto/upstream-*` branch (German) |
+| `.github/workflows/ghostnode-provenance.yml` | 2026-12-20 | Fetches the base commit named in `docs/upstream-base.txt` instead of a fixed one |
+

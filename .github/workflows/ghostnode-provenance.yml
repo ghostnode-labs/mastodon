@@ -20,8 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Fetch the upstream base commit (Mastodon v5.0.4) for the manifest check
-        run: git fetch --no-tags --depth=1 origin ba8e15a133d7c6f9561ef3ae6345fe3e3f840400
+      - name: Fetch the upstream base commit (docs/upstream-base.txt) for the manifest check
+        run: git fetch --no-tags --depth=1 origin "$(grep -v '^#' docs/upstream-base.txt | awk 'NF {print $2; exit}')"
       - name: Provenance check
         run: ruby bin/ghostnode-provenance --verify-manifest
       - name: REUSE lint

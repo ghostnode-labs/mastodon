@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+# Upstream base of the fork: newest merged STABLE Mastodon release tag and its commit (one line, "<tag> <commit>").
+# Read by bin/ghostnode-provenance and bin/ghostnode-upstream; rewritten by every upstream merge. Do not edit by hand.
+v5.0.4 ba8e15a133d7c6f9561ef3ae6345fe3e3f840400

@@ -1,0 +1,152 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+#
+# Dry run of the automatic upstream merge (bin/ghostnode-upstream) against LOCAL fixtures only - no network.
+#
+#   bin/ghostnode-upstream-dryrun [--keep]
+#
+# Builds a bare "upstream" repository from this clone (clone --bare --local), adds fake releases on top of the real base
+# (a stable v5.0.5 with changes in files we did not touch, in a file we patched (no conflict), a workflow and
+# docker-compose.yml; a v5.1.0-rc1 that must be ignored; a v5.0.6 that conflicts with a GhostNode patch), then runs
+# the real script in throw-away clones of the CURRENT COMMIT (commit your changes first):
+#   A  latest ignores rc/beta tags; merge of v5.0.5 succeeds, bookkeeping and provenance check are green
+#   B  merging v5.0.6 on the original base stops with exit 10 and one commit that lists the conflicting path
+#   C  a tag that is not newer than the base yields nothing; an unstable tag is refused
+# Exit code 0 only if every check passes. Own implementation.
+
+require 'fileutils'
+require 'open3'
+require 'tmpdir'
+
+ROOT = File.expand_path('..', __dir__)
+KEEP = ARGV.include?('--keep')
+$failures = 0
+
+def run(*cmd, dir: nil, ok: [0])
+  out, status = dir ? Open3.capture2e(*cmd, chdir: dir) : Open3.capture2e(*cmd)
+  raise "#{cmd.join(' ')} -> #{status.exitstatus}\n#{out}" unless ok.include?(status.exitstatus)
+
+  [out, status.exitstatus]
+end
+
+def check(name, cond, detail = nil)
+  puts "#{cond ? 'ok  ' : 'FAIL'} #{name}#{detail && !cond ? " (#{detail})" : ''}"
+  $failures += 1 unless cond
+end
+
+def git(dir, *args, **kw)
+  run('git', '-c', 'user.name=dryrun', '-c', 'user.email=dryrun@example.invalid', '-c', 'core.hooksPath=/dev/null',
+      '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', *args, dir: dir, **kw)
+end
+
+def edit(dir, path)
+  full = File.join(dir, path)
+  File.write(full, yield(File.read(full)))
+end
+
+head = run('git', '-C', ROOT, 'rev-parse', 'HEAD')[0].strip
+dirty = run('git', '-C', ROOT, 'status', '--porcelain')[0].strip
+warn 'warning: uncommitted changes are NOT part of the dry run' unless dirty.empty?
+base_tag, base_sha = File.foreach(File.join(ROOT, 'docs/upstream-base.txt')).map(&:strip).find { |l| l.match?(/\Av\d/) }.split
+
+Dir.mktmpdir('gn-upstream-dryrun-') do |tmp|
+  bare = File.join(tmp, 'upstream.git')
+  fx = File.join(tmp, 'fixture')
+  run('git', 'clone', '-q', '--bare', '--local', ROOT, bare)
+  run('git', 'clone', '-q', '--local', bare, fx)
+
+  # fixture releases, built on the real base commit
+  git(fx, 'checkout', '-q', '-b', 'rel', base_sha)
+  edit(fx, 'config/routes.rb') { |t| t + "\n# fixture: untouched upstream file changed\n" }
+  edit(fx, 'app/services/follow_service.rb') { |t| t.sub(/\z/, "\n# fixture: appended upstream line (patched file, no conflict)\n") }
+  edit(fx, 'docker-compose.yml') { |t| t.gsub(base_tag, 'v5.0.5') }
+  edit(fx, '.github/workflows/lint-js.yml') { |t| t + "\n# fixture: workflow changed upstream\n" }
+  File.write(File.join(fx, '.github/workflows/fixture-new.yml'), "name: fixture\non: workflow_dispatch\njobs: {}\n")
+  File.write(File.join(fx, 'app/lib/fixture_new_upstream_file.rb'), "# frozen_string_literal: true\n\nmodule FixtureNew; end\n")
+  git(fx, 'add', '-A')
+  git(fx, 'commit', '-q', '-m', 'fixture: release 5.0.5')
+  git(fx, 'tag', 'v5.0.5')
+  git(fx, 'tag', 'v5.1.0-rc1')
+  git(fx, 'tag', 'v5.0.5-beta1')
+  git(fx, 'tag', 'v5.0.5.1')
+  git(fx, 'checkout', '-q', '-b', 'conflict', base_sha)
+  edit(fx, 'app/validators/status_length_validator.rb') { |t| t.sub('MAX_CHARS = 500', 'MAX_CHARS = 600') }
+  git(fx, 'add', '-A')
+  git(fx, 'commit', '-q', '-m', 'fixture: release 5.0.6 (conflicts with the GhostNode patch)')
+  git(fx, 'tag', 'v5.0.6')
+  git(fx, 'push', '-q', bare, 'v5.0.5', 'v5.1.0-rc1', 'v5.0.5-beta1', 'v5.0.5.1', 'v5.0.6')
+
+  clone = lambda do |name|
+    dir = File.join(tmp, name)
+    run('git', 'clone', '-q', '--local', '--no-checkout', ROOT, dir)
+    git(dir, 'checkout', '-q', '-b', "auto-#{name}", head)
+    dir
+  end
+  tool = ->(dir, *args, **kw) { run('ruby', File.join(dir, 'bin/ghostnode-upstream'), *args, dir: dir, **kw) }
+
+  puts '== A: clean merge of v5.0.5 =='
+  a = clone.call('a')
+  out, = tool.call(a, 'latest', '--remote', bare)
+  # rc, beta and 4-part tags are ignored; the newest stable tag of the fixture is v5.0.6 (used by scenario B)
+  check('latest = v5.0.6 (rc/beta/4-part tags ignored)', out.strip == 'v5.0.6', out)
+  out, = tool.call(a, 'latest', '--remote', bare, '--tag', 'v5.0.5')
+  check('latest --tag v5.0.5', out.strip == 'v5.0.5', out)
+  report = File.join(tmp, 'a-report.txt')
+  out, code = tool.call(a, 'merge', 'v5.0.5', '--remote', bare, '--report', report, '--date', '2099-01-02', ok: [0, 10, 1])
+  check('merge exit 0', code.zero?, [code, out].inspect)
+  if code.zero?
+    parents = git(a, 'rev-list', '--parents', '-n', '1', 'HEAD')[0].split.size - 1
+    check('merge commit has 2 parents', parents == 2, parents)
+    check('work tree clean', git(a, 'status', '--porcelain')[0].strip.empty?)
+    check('base file updated', File.read(File.join(a, 'docs/upstream-base.txt')).include?("v5.0.5 #{git(a, 'rev-parse', 'refs/ghostnode-upstream/v5.0.5^{commit}')[0].strip}"))
+    check('manifest header updated', File.foreach(File.join(a, 'docs/upstream-manifest.txt')).first.include?('Mastodon v5.0.5'))
+    check('untouched upstream file taken', File.read(File.join(a, 'config/routes.rb')).include?('fixture: untouched'))
+    check('patched file merged with both sides', File.read(File.join(a, 'app/services/follow_service.rb')).then { |t| t.include?('GhostNode fork') && t.include?('fixture: appended') })
+    check('workflow changes NOT taken over', !File.read(File.join(a, '.github/workflows/lint-js.yml')).include?('fixture: workflow') && !File.exist?(File.join(a, '.github/workflows/fixture-new.yml')))
+    check('patches file has the dated section', File.read(File.join(a, 'docs/upstream-patches.md')).include?('## Upstream merge v5.0.5 (2099-01-02)'))
+    check('report lists the kept workflows', File.read(report).include?('.github/workflows/lint-js.yml'), File.read(report))
+    out, c = run('ruby', 'bin/ghostnode-provenance', '--verify-manifest', dir: a, ok: [0, 1])
+    check('provenance check green after the merge', c.zero?, out.lines.first(5).join)
+    if system('which reuse > /dev/null 2>&1')
+      out, c = run('reuse', 'lint', dir: a, ok: [0, 1])
+      check('reuse lint green after the merge', c.zero?, out.lines.last(8).join)
+    else
+      puts 'skip reuse lint (reuse not installed)'
+    end
+    out, = tool.call(a, 'latest', '--remote', bare, '--tag', 'v5.0.5')
+    check('after the merge v5.0.5 is no longer new', out.strip.empty?, out)
+  end
+
+  puts '== B: conflict with v5.0.6 on the original base =='
+  b = clone.call('b')
+  report = File.join(tmp, 'b-report.txt')
+  before = git(b, 'rev-parse', 'HEAD')[0].strip
+  _, code = tool.call(b, 'merge', 'v5.0.6', '--remote', bare, '--report', report, ok: [0, 10, 1])
+  check('merge exit 10', code == 10, code)
+  check('conflict path reported', File.exist?(report) && File.read(report).include?('app/validators/status_length_validator.rb'), (File.read(report) rescue nil))
+  check('exactly one commit on top, only docs/upstream-conflicts.md', git(b, 'rev-list', '--count', "#{before}..HEAD")[0].strip == '1' &&
+        git(b, 'diff', '--name-only', before, 'HEAD')[0].strip == 'docs/upstream-conflicts.md')
+  check('merge aborted, work tree clean, base unchanged', git(b, 'status', '--porcelain')[0].strip.empty? &&
+        File.read(File.join(b, 'docs/upstream-base.txt')).include?(base_tag))
+  check('validator file untouched', File.read(File.join(b, 'app/validators/status_length_validator.rb')).include?('LIMIT_RANGE'))
+
+  puts '== C: refusals =='
+  c = clone.call('c')
+  out, = tool.call(c, 'latest', '--remote', bare, '--tag', base_tag)
+  check('base tag is not newer', out.strip.empty?, out)
+  _, code = tool.call(c, 'latest', '--remote', bare, '--tag', 'v5.1.0-rc1', ok: [0, 1])
+  check('rc tag refused', code == 1, code)
+  _, code = tool.call(c, 'merge', base_tag, '--remote', bare, ok: [0, 1, 10])
+  check('merge of the base tag refused', code == 1, code)
+
+  if KEEP
+    puts "kept: #{tmp}"
+    FileUtils.cp_r(tmp, "#{tmp}-kept")
+  end
+end
+
+puts($failures.zero? ? 'dry run: ALL OK' : "dry run: #{$failures} check(s) FAILED")
+exit($failures.zero? ? 0 : 1)

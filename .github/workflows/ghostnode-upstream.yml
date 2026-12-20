@@ -1,0 +1,302 @@
+name: GhostNode upstream
+# Daily check for a new STABLE Mastodon release (vX.Y.Z, no rc/beta) newer than docs/upstream-base.txt.
+# If there is one: merges the tag into a NEW branch auto/upstream-vX.Y.Z (made from `ghostnode`), runs provenance,
+# REUSE and the RSpec suite, and opens an issue (no pull request). Never pushes to `ghostnode` or `main`.
+# Logic: bin/ghostnode-upstream (dry run: bin/ghostnode-upstream-dryrun). Runbook: docs/upstream-runbook.md.
+# Secrets: only the automatic GITHUB_TOKEN. This file must also exist on the default branch (schedules run only there).
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional: merge this stable tag (vX.Y.Z) instead of the newest one'
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ghostnode-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/mastodon/mastodon.git
+
+jobs:
+  # Job 1: only our own script runs here, and only this job may write (contents). No upstream code is executed.
+  merge:
+    name: merge
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+      tag: ${{ steps.find.outputs.tag }}
+      status: ${{ steps.merge.outputs.status }}
+      security: ${{ steps.sec.outputs.security }}
+      files: ${{ steps.merge.outputs.files }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ghostnode
+          fetch-depth: 0
+          persist-credentials: true # needed to push the auto/* branch with the job's GITHUB_TOKEN
+
+      - name: Find a newer stable upstream release
+        id: find
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG:-}" ]; then
+            tag="$(ruby bin/ghostnode-upstream latest --remote "$UPSTREAM_URL" --tag "$INPUT_TAG")"
+          else
+            tag="$(ruby bin/ghostnode-upstream latest --remote "$UPSTREAM_URL")"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No newer stable upstream release."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git ls-remote --exit-code --heads origin "refs/heads/auto/upstream-$tag" > /dev/null; then
+            echo "Branch auto/upstream-$tag exists already, nothing to do."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Do the release notes mention security?
+        id: sec
+        if: steps.find.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.find.outputs.tag }}
+        run: |
+          set -euo pipefail
+          body="$(gh api "repos/mastodon/mastodon/releases/tags/$TAG" --jq '.body // ""' 2>/dev/null || true)"
+          if printf '%s' "$body" | grep -qiE 'security|CVE-[0-9]|GHSA-'; then
+            echo "security=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "security=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge the tag into auto/upstream-<tag>
+        id: merge
+        if: steps.find.outputs.found == 'true'
+        env:
+          TAG: ${{ steps.find.outputs.tag }}
+        run: |
+          set -uo pipefail
+          git switch -c "auto/upstream-$TAG"
+          ruby bin/ghostnode-upstream merge "$TAG" --remote "$UPSTREAM_URL" --report "$RUNNER_TEMP/report.txt"
+          code=$?
+          case "$code" in
+            0)  status=clean ;;
+            10) status=conflict ;;
+            *)  echo "status=error" >> "$GITHUB_OUTPUT"; exit 1 ;;
+          esac
+          if git push origin "HEAD:refs/heads/auto/upstream-$TAG"; then
+            echo "status=$status" >> "$GITHUB_OUTPUT"
+          else
+            # Most likely: GitHub refuses workflow changes pushed with a GITHUB_TOKEN. The lead merges by hand then.
+            echo "status=push_failed" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "files<<GN_EOF"
+            head -n 100 "$RUNNER_TEMP/report.txt" 2>/dev/null || true
+            echo "GN_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  # Job 2: runs upstream code (bundle, yarn, specs) with a read-only token and without stored credentials.
+  test:
+    name: test
+    needs: merge
+    if: needs.merge.outputs.status == 'clean'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      provenance: ${{ steps.summary.outputs.provenance }}
+      reuse: ${{ steps.summary.outputs.reuse }}
+      rspec: ${{ steps.summary.outputs.rspec }}
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10ms
+          --health-timeout 3s
+          --health-retries 50
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10ms
+          --health-timeout 3s
+          --health-retries 50
+        ports:
+          - 6379:6379
+    env:
+      DB_HOST: localhost
+      DB_USER: postgres
+      DB_PASS: postgres
+      RAILS_ENV: test
+      ALLOW_NOPAM: true
+      PAM_ENABLED: true
+      PAM_DEFAULT_SERVICE: pam_test
+      PAM_CONTROLLED_SERVICE: pam_test_controlled
+      OIDC_ENABLED: true
+      OIDC_SCOPE: read
+      SAML_ENABLED: true
+      CAS_ENABLED: true
+      BUNDLE_WITH: 'pam_authentication test'
+      BUNDLE_CLEAN: true
+      BUNDLE_FROZEN: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: auto/upstream-${{ needs.merge.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Provenance check (own code, plain Ruby)
+        id: provenance
+        continue-on-error: true
+        run: ruby bin/ghostnode-provenance --verify-manifest
+
+      - name: REUSE lint
+        id: reuse
+        continue-on-error: true
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reuse"
+          "$RUNNER_TEMP/reuse/bin/pip" install --quiet reuse==5.1.1
+          "$RUNNER_TEMP/reuse/bin/reuse" lint
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libidn11-dev libvips42 libheif-plugin-aomdec libheif-plugin-libde265 ffmpeg libpam-dev
+
+      - name: Ruby from .ruby-version
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          bundler-cache: true
+
+      - name: Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Yarn packages
+        run: |
+          npm i -g corepack
+          yarn install --immutable
+
+      - name: Precompile assets
+        run: bin/rails assets:precompile
+
+      - name: Database
+        run: bin/rails db:create db:schema:load
+
+      - name: RSpec (full suite)
+        id: rspec
+        continue-on-error: true
+        run: bundle exec rspec
+
+      - name: Summary
+        id: summary
+        if: always()
+        env:
+          PROVENANCE: ${{ steps.provenance.outcome }}
+          REUSE: ${{ steps.reuse.outcome }}
+          RSPEC: ${{ steps.rspec.outcome }}
+        run: |
+          {
+            echo "provenance=$PROVENANCE"
+            echo "reuse=$REUSE"
+            echo "rspec=$RSPEC"
+          } >> "$GITHUB_OUTPUT"
+          [ "$PROVENANCE" = success ] && [ "$REUSE" = success ] && [ "$RSPEC" = success ]
+
+  # Job 3: opens the issue (no pull request). Only this job may write issues; it runs no repository code.
+  report:
+    name: issue
+    needs: [merge, test]
+    if: always() && needs.merge.outputs.found == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.merge.outputs.tag }}
+          STATUS: ${{ needs.merge.outputs.status }}
+          SECURITY: ${{ needs.merge.outputs.security }}
+          FILES: ${{ needs.merge.outputs.files }}
+          T_RESULT: ${{ needs.test.result }}
+          T_PROV: ${{ needs.test.outputs.provenance }}
+          T_REUSE: ${{ needs.test.outputs.reuse }}
+          T_RSPEC: ${{ needs.test.outputs.rspec }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          labels=(upstream)
+          [ "$SECURITY" = true ] && labels+=(security)
+          case "$STATUS" in
+            clean)
+              if [ "$T_RESULT" = success ]; then
+                title="Upstream $TAG bereit"; state="Zusammenführung sauber, Provenance, REUSE und RSpec grün."
+              else
+                title="Upstream $TAG: Tests fehlgeschlagen"; state="Zusammenführung sauber, aber Prüfungen nicht grün (Provenance: ${T_PROV:-?}, REUSE: ${T_REUSE:-?}, RSpec: ${T_RSPEC:-?}, Job: $T_RESULT)."
+                labels+=(needs-work)
+              fi ;;
+            conflict)
+              title="Upstream $TAG: Konflikte"; state="Automatische Zusammenführung bei Konflikten abgebrochen; der Zweig enthält nur docs/upstream-conflicts.md."
+              labels+=(needs-work) ;;
+            push_failed)
+              title="Upstream $TAG: Push abgelehnt"; state="Zusammenführung lokal im Job gelungen oder abgebrochen, aber der Push des Zweigs wurde abgelehnt (vermutlich Workflow-Dateien mit GITHUB_TOKEN). Lead führt die Zusammenführung von Hand aus (bin/ghostnode-upstream merge)."
+              labels+=(needs-work) ;;
+            *)
+              title="Upstream $TAG: Fehler"; state="Der Merge-Job ist mit einem Fehler beendet worden (siehe Lauf)."
+              labels+=(needs-work) ;;
+          esac
+          if [ "$SECURITY" = true ]; then
+            sec="Die Release-Notes erwähnen Sicherheit (security, CVE oder GHSA): Sicherheitsrelease, Server installiert in der nächsten Nacht, nachdem der Tag mit \`SECURITY: yes\` gesetzt ist."
+          else
+            sec="Die Release-Notes erwähnen keine Sicherheit: normales Release, Server installiert in der Nacht zum Freitag."
+          fi
+          {
+            echo "**Status:** $state"
+            echo
+            echo "- Upstream: https://github.com/mastodon/mastodon/releases/tag/$TAG"
+            echo "- Zweig: \`auto/upstream-$TAG\`"
+            echo "- Sicherheit: $sec"
+            echo "- Lauf: $RUN_URL"
+            if [ -n "$FILES" ]; then
+              echo
+              if [ "$STATUS" = conflict ]; then echo "Konfliktdateien (höchstens 100):"; else echo "Nicht übernommene Workflow-Dateien (müssen bei Bedarf von Hand übernommen werden):"; fi
+              echo
+              echo '```'
+              printf '%s\n' "$FILES"
+              echo '```'
+            fi
+            echo
+            echo "Weiter: \`docs/upstream-runbook.md\` (Sonnet passt an, Opus prüft, Lead testet, mergt in \`ghostnode\`, setzt den Tag \`ghostsozial-v…\`)."
+          } > "$RUNNER_TEMP/body.md"
+          for l in upstream security needs-work; do
+            gh api "repos/$GITHUB_REPOSITORY/labels" -f name="$l" -f color=ededed > /dev/null 2>&1 || true
+          done
+          args=(-f "title=$title" -F "body=@$RUNNER_TEMP/body.md")
+          for l in "${labels[@]}"; do args+=(-f "labels[]=$l"); done
+          gh api "repos/$GITHUB_REPOSITORY/issues" "${args[@]}" --jq '.html_url'

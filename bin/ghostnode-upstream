@@ -1,0 +1,234 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+#
+# GhostNode automatic upstream merge (plain Ruby, standard library + git only, no bundle needed).
+# Used by .github/workflows/ghostnode-upstream.yml and by the lead (docs/upstream-runbook.md).
+#
+#   bin/ghostnode-upstream latest [--remote URL] [--tag vX.Y.Z]
+#       Prints the newest STABLE upstream tag (vX.Y.Z, no -rc/-beta) that is newer than docs/upstream-base.txt,
+#       or nothing. --tag checks one given tag instead (it must be newer, too). Reads the remote only (git ls-remote).
+#   bin/ghostnode-upstream merge vX.Y.Z [--remote URL] [--report FILE] [--take-workflows] [--date YYYY-MM-DD]
+#       Fetches the tag and merges it into the CURRENT branch (clean work tree needed). Exit codes:
+#         0   clean merge, merge commit made, bookkeeping done (base file, manifest, docs)
+#         10  conflicts: merge aborted, branch gets ONE commit with docs/upstream-conflicts.md (paths only)
+#         1   other error
+#       --report FILE gets the conflicting paths (one per line) or the kept workflow paths.
+#       .github/workflows/** stays at the state of the current branch (a GITHUB_TOKEN may not push workflow files);
+#       the differing files are listed in docs/upstream-patches.md. --take-workflows takes upstream's (lead, own credentials).
+#
+# Own implementation (no code taken from other tools).
+
+Encoding.default_external = Encoding::UTF_8 # also under LANG=C (CI, cron)
+
+require 'date'
+require 'open3'
+
+ROOT = File.expand_path('..', __dir__)
+BASE_FILE = File.join(ROOT, 'docs/upstream-base.txt')
+DEFAULT_REMOTE = 'https://github.com/mastodon/mastodon.git'
+TAG_RE = /\Av(\d+)\.(\d+)\.(\d+)\z/.freeze # stable releases only; rc/beta/alpha never match
+BOT = ['-c', 'user.name=GhostNode upstream bot', '-c', 'user.email=upstream-bot@users.noreply.github.com',
+       '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false'].freeze
+
+def git(*args, ok: [0])
+  out, err, status = Open3.capture3('git', '-C', ROOT, *args)
+  raise "git #{args.join(' ')} failed (#{status.exitstatus}): #{err.strip}" unless ok.include?(status.exitstatus)
+
+  [out, status.exitstatus]
+end
+
+def semver(tag)
+  (m = TAG_RE.match(tag.to_s)) ? m.captures.map(&:to_i) : nil
+end
+
+def read_base
+  line = File.foreach(BASE_FILE).map(&:strip).find { |l| !l.empty? && !l.start_with?('#') }
+  raise "#{BASE_FILE}: no '<tag> <commit>' line" unless line&.match?(/\Av\d+\.\d+\.\d+ [0-9a-f]{10,40}\z/)
+
+  line.split
+end
+
+def option(args, name)
+  i = args.index(name)
+  i ? args[i + 1] : nil
+end
+
+def remote_tags(remote)
+  out, = git('ls-remote', '--tags', '--refs', remote, 'refs/tags/v*')
+  out.each_line.filter_map { |l| l.split("\t")[1]&.strip&.delete_prefix('refs/tags/') }.select { |t| semver(t) }
+end
+
+def cmd_latest(args)
+  remote = option(args, '--remote') || DEFAULT_REMOTE
+  base_tag, = read_base
+  wanted = option(args, '--tag')
+  if wanted
+    raise "not a stable release tag: #{wanted.inspect}" unless semver(wanted)
+
+    puts wanted if (semver(wanted) <=> semver(base_tag)) == 1 && remote_tags(remote).include?(wanted)
+    return 0
+  end
+  newest = remote_tags(remote).max_by { |t| semver(t) }
+  puts newest if newest && (semver(newest) <=> semver(base_tag)) == 1
+  0
+end
+
+# ---------- bookkeeping after a clean merge ----------
+
+def replace_in(path, pattern, replacement = nil)
+  full = File.join(ROOT, path)
+  return unless File.exist?(full)
+
+  text = File.read(full)
+  changed = text.sub(pattern) { replacement || yield(Regexp.last_match) }
+  File.write(full, changed) unless changed == text
+end
+
+def update_docs(old_tag, old_sha, tag, sha, date)
+  File.write(BASE_FILE, File.read(BASE_FILE).lines.map { |l|
+    l.strip.match?(/\Av\d+\.\d+\.\d+ [0-9a-f]{10,40}\z/) ? "#{tag} #{sha}\n" : l
+  }.join)
+
+  replace_in('docs/upstream-patches.md', /^Base: Mastodon \*\*v[\d.]+\*\*, commit `[0-9a-f]+` \(tag v[\d.]+\)\./,
+             "Base: Mastodon **#{tag}**, commit `#{sha}` (tag #{tag}).")
+  replace_in('REUSE.toml', /^# Base: Mastodon v[\d.]+ = commit [0-9a-f]+,/, "# Base: Mastodon #{tag} = commit #{sha},")
+  replace_in('README.md', /^(\| \*\*Current base\*\*\s*\| ).*$/) do |m|
+    "#{m[1]}Mastodon **#{tag}** (merged #{date} by the automatic upstream merge, see GHOSTNODE.md)  |"
+  end
+  replace_in('GHOSTNODE.md', /^- Upstream tag \*\*v[\d.]+\*\* \(`[0-9a-f]+`, merged [\d-]+;/,
+             "- Upstream tag **#{tag}** (`#{sha[0, 10]}`, merged #{date};")
+  tp = File.join(ROOT, 'docs/third-party.json')
+  if File.exist?(tp)
+    json = File.read(tp)
+    json = json.gsub("#{old_tag} (#{old_sha})", "#{tag} (#{sha})").gsub("Mastodon #{old_tag}", "Mastodon #{tag}")
+    File.write(tp, json)
+  end
+
+  gn = File.join(ROOT, 'GHOSTNODE.md')
+  if File.exist?(gn)
+    lines = File.read(gn).lines
+    last = lines.rindex { |l| l.start_with?('| 20') || l.start_with?('| —') }
+    if last
+      lines.insert(last + 1, "| #{date} | #{tag}   | Automatic merge (`bin/ghostnode-upstream`, branch `auto/upstream-#{tag}`); see `docs/upstream-patches.md` |\n")
+      File.write(gn, lines.join)
+    end
+  end
+end
+
+def kept_workflow_rows(tag, date)
+  # Files of .github/workflows that differ from the NEW upstream tree (kept on our side) need a dated row for the provenance check.
+  new_tree, = git('ls-tree', '-r', "refs/ghostnode-upstream/#{tag}", '--', '.github/workflows')
+  upstream = new_tree.each_line.to_h { |l| m, p = l.chomp.split("\t", 2); [p, m.split[2]] }
+  cur, = git('ls-files', '-s', '--', '.github/workflows')
+  ours = cur.each_line.to_h { |l| m, p = l.chomp.split("\t", 2); [p, m.split[1]] }
+  listed = File.read(File.join(ROOT, 'docs/upstream-patches.md')).scan(/^\|\s*`([^`\s]+)`\s*\|[^\n]*\d{4}-\d{2}-\d{2}/).flatten
+  (upstream.keys | ours.keys).sort.filter_map do |path|
+    next if upstream[path] == ours[path] || listed.include?(path)
+
+    what = if !ours.key?(path) then 'new or removed upstream, not taken over'
+           elsif !upstream.key?(path) then 'GhostNode own workflow'
+           else 'upstream change not taken over'
+           end
+    "| `#{path}` | #{date} | Automatic merge #{tag}: #{what}; workflow files are kept at the GhostNode state (a GITHUB_TOKEN cannot push them), take over upstream changes by hand if needed |"
+  end
+end
+
+def append_patch_section(tag, sha, date, rows)
+  path = File.join(ROOT, 'docs/upstream-patches.md')
+  text = File.read(path).rstrip + "\n\n## Upstream merge #{tag} (#{date})\n\n"
+  text << "Automatic merge of Mastodon #{tag} (`#{sha}`) into `ghostnode` (`bin/ghostnode-upstream`, branch `auto/upstream-#{tag}`). " \
+          "Files changed by upstream and untouched by GhostNode follow upstream and need no row (see `docs/upstream-manifest.txt`); " \
+          "the GhostNode patches above stay valid unless a review noted otherwise.\n"
+  unless rows.empty?
+    text << "\n| File | Date | What / why |\n| --- | --- | --- |\n#{rows.join("\n")}\n"
+  end
+  File.write(path, text)
+end
+
+# ---------- merge ----------
+
+def write_report(file, lines)
+  File.write(file, lines.map { |l| "#{l}\n" }.join) if file
+end
+
+def conflict_branch_commit(tag, sha, paths, date)
+  body = <<~MD
+    <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+    <!-- SPDX-FileCopyrightText: 2026 GhostNode Labs -->
+    # Upstream #{tag}: conflicts (#{date})
+
+    The automatic merge of Mastodon #{tag} (`#{sha}`) into `ghostnode` stopped on conflicts; nothing was merged.
+    Resolve with `docs/upstream-runbook.md` (merge by hand on this branch, adapt the GHOSTNODE patches), then delete this file.
+
+    Conflicting paths:
+
+    #{paths.map { |p| "- `#{p}`" }.join("\n")}
+  MD
+  File.write(File.join(ROOT, 'docs/upstream-conflicts.md'), body)
+  git('add', 'docs/upstream-conflicts.md')
+  git(*BOT, 'commit', '-q', '-m', "Upstream #{tag}: list conflicting paths (automatic merge stopped)")
+end
+
+def cmd_merge(args)
+  tag = args.find { |a| !a.start_with?('--') && semver(a) }
+  raise 'usage: ghostnode-upstream merge vX.Y.Z [--remote URL] [--report FILE]' unless tag
+
+  remote = option(args, '--remote') || DEFAULT_REMOTE
+  report = option(args, '--report')
+  date = option(args, '--date') || Date.today.iso8601
+  take_workflows = args.include?('--take-workflows')
+  old_tag, old_sha = read_base
+  raise "#{tag} is not newer than the base #{old_tag}" unless (semver(tag) <=> semver(old_tag)) == 1
+  raise 'work tree not clean' unless git('status', '--porcelain')[0].strip.empty?
+
+  ref = "refs/ghostnode-upstream/#{tag}"
+  git('fetch', '--no-tags', '--quiet', remote, "+refs/tags/#{tag}:#{ref}")
+  sha = git('rev-parse', "#{ref}^{commit}")[0].strip
+  git('merge-base', '--is-ancestor', old_sha, sha)
+  git('merge-base', '--is-ancestor', old_sha, 'HEAD')
+
+  _, code = git(*BOT, 'merge', '--no-ff', '--no-commit', '--quiet', ref, ok: [0, 1])
+  if code == 1
+    conflicts = git('diff', '--name-only', '--diff-filter=U')[0].split("\n")
+    git('merge', '--abort', ok: [0, 128])
+    conflict_branch_commit(tag, sha, conflicts, date)
+    write_report(report, conflicts)
+    warn "ghostnode-upstream: #{conflicts.size} conflicting path(s), merge aborted"
+    return 10
+  end
+
+  unless take_workflows
+    # Keep our state of .github/workflows (added upstream: drop, changed/removed upstream: restore ours).
+    git('diff', '--cached', '--no-renames', '--name-status', 'HEAD', '--', '.github/workflows')[0].each_line do |l|
+      status, path = l.chomp.split("\t", 2)
+      status == 'A' ? git('rm', '-q', '-f', path) : git('checkout', 'HEAD', '--', path)
+    end
+  end
+  update_docs(old_tag, old_sha, tag, sha, date)
+  rows = take_workflows ? [] : (git('add', '-A'); kept_workflow_rows(tag, date))
+  append_patch_section(tag, sha, date, rows)
+  git('add', '-A')
+  system('ruby', File.join(ROOT, 'bin/ghostnode-provenance'), '--manifest', out: File::NULL) || raise('manifest generation failed')
+  git('add', '-A')
+  git(*BOT, 'commit', '-q', '-m', "Merge upstream Mastodon #{tag}")
+  write_report(report, rows.map { |r| r[/`([^`]+)`/, 1] })
+  puts "ghostnode-upstream: merged #{tag} (#{sha}); new commit #{git('rev-parse', '--short', 'HEAD')[0].strip}"
+  0
+end
+
+cmd, *rest = ARGV
+begin
+  case cmd
+  when 'latest' then exit cmd_latest(rest)
+  when 'merge' then exit cmd_merge(rest)
+  else
+    warn 'usage: bin/ghostnode-upstream latest|merge ... (see the header of this file)'
+    exit 1
+  end
+rescue RuntimeError => e
+  warn "ghostnode-upstream: #{e.message}"
+  exit 1
+end
