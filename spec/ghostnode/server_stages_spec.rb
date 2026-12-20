@@ -85,6 +85,21 @@ RSpec.describe 'Ghostnode server stages', :ghostnode, type: :request do
       expect(remote.reload).to_not be_suspended
     end
 
+    it 'does not lift a server that a real domain block or a still listed parent domain suspends' do
+      blocked = Fabricate(:account, domain: "a.#{domain}", username: 'a')
+      parent_listed = Fabricate(:account, domain: "b.#{domain}", username: 'b')
+      record = Ghostnode::AdultDomain.create!(domain: "a.#{domain}")
+      second = Ghostnode::AdultDomain.create!(domain: "b.#{domain}")
+      [record, second].each { |r| Ghostnode::AdultDomainWorker.new.perform(r.id, 'add') }
+      Fabricate(:domain_block, domain: "a.#{domain}", severity: :suspend)
+      Ghostnode::AdultDomain.create!(domain: domain)
+      described_class.remove(record, by: account)
+      described_class.remove(second, by: account)
+      Ghostnode::AdultDomainWorker.drain
+      expect(blocked.reload).to be_suspended
+      expect(parent_listed.reload).to be_suspended
+    end
+
     it 'does not lift a suspension that came from somewhere else' do
       remote = Fabricate(:account, domain: domain, username: 'x')
       remote.suspend!(origin: :local)

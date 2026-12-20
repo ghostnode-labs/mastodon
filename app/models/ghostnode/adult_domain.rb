@@ -26,14 +26,14 @@ module Ghostnode
         Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_SECONDS) { pluck(:domain) }
       end
 
-      # the listed domain a host falls under (the host itself or a parent domain), or nil
-      def match(host)
+      # the listed domain a host falls under (the host itself or a parent domain), or nil; list: nil = cached list
+      def match(host, list = nil)
         return nil if host.blank?
 
         name = Addressable::URI.new.tap { |u| u.host = host.to_s.strip.delete('/') }.normalized_host.to_s.downcase
         return nil if name.empty?
 
-        list = domains
+        list ||= domains
         parts = name.split('.')
         (0...parts.size).each do |i|
           candidate = parts.drop(i).join('.')
