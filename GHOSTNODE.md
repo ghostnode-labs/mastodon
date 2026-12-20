@@ -1,7 +1,9 @@
-# GhostNode Mastodon
+# GhostSocials - GhostNode fork of the Mastodon software
 
-This is the GhostNode Labs fork of [Mastodon](https://github.com/mastodon/mastodon), running on
-`social.ghostnode-labs.dev`. Licence: **AGPL-3.0** (unchanged, see `LICENSE`). The source of the running
+This is the GhostNode Labs fork of [Mastodon](https://github.com/mastodon/mastodon) (derived from the source code of the
+Mastodon software), running on `social.ghostnode-labs.dev`. It is not affiliated with or endorsed by Mastodon GmbH;
+"Mastodon" and the Mastodon logos are trade marks of Mastodon GmbH and are not used for the GhostNode product or interface.
+Licence: **AGPL-3.0-only** for the combined work (details below, see `LICENSE`). The source of the running
 version is always this repository, branch `ghostnode`.
 
 ## Base
@@ -12,8 +14,11 @@ version is always this repository, branch `ghostnode`.
 ## Project home, provenance, licences
 
 - Plan, rules and stages (R0 ... R9) of GhostSocials: <https://github.com/ghostnode-labs/ghostsozials> (`CLAUDE.md`, `docs/PLAN.md`).
-- Licence: Mastodon is **AGPL-3.0-or-later** (copyright "Eugen Rochko & other Mastodon contributors"); GhostNode's own new files are
-  AGPL-3.0-only; the combined work is distributed under AGPL-3.0. Machine-readable: `REUSE.toml`, `LICENSES/`.
+- Licence: Mastodon is **AGPL-3.0-or-later** (copyright "Eugen Rochko & other Mastodon contributors"); upstream files keep
+  that licence. GhostNode's own new files are **AGPL-3.0-only**, so the **combined work is distributed under AGPL-3.0-only**
+  (the "or later" option of the upstream files allows exactly this; anyone may still take the unchanged upstream files under
+  their or-later terms). Bundled third-party assets keep their own licences (fonts OFL-1.1/Apache-2.0, Twemoji CC-BY-4.0, ...).
+  Machine-readable: `REUSE.toml`, `LICENSES/`.
 - `docs/upstream-manifest.txt` - blob ids of all upstream files at the base (unchanged files need no header).
 - `docs/upstream-patches.md` - **every** file the fork changed or added, with date and reason (AGPL section 5 a).
 - `docs/third-party.json` - sources and licences in the website's field format (shown on the website page "GhostSocials").

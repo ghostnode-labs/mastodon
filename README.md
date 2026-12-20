@@ -1,8 +1,8 @@
-# GhostNode Mastodon (fork)
+# GhostSocials (GhostNode fork of Mastodon)
 
 > [!IMPORTANT]
 > This repository is the **GhostNode Labs fork** of [Mastodon](https://github.com/mastodon/mastodon). It runs
-> **GhostSocials** on `social.ghostnode-labs.dev`. The original Mastodon README follows below unchanged.
+> **GhostSocials** on `social.ghostnode-labs.dev`. Not affiliated with or endorsed by Mastodon GmbH. The original Mastodon README follows below unchanged.
 >
 > _Deutsch:_ Das ist der GhostNode-Fork von Mastodon für GhostSocials. Unten folgt unverändert die originale Mastodon-README.
 
@@ -10,8 +10,8 @@
 | --------------------- | ----------------------------------------------------------------------------------------- |
 | **Branch**            | `ghostnode` – official Mastodon release + small GhostNode commits on top                  |
 | **Current base**      | Mastodon **v5.0.4** (security release, merged 2026-12-19; GhostNode patch set unchanged)  |
-| **Licence**           | AGPL-3.0, same as upstream (`LICENSE`); the source link of the running server points here |
-| **Changes in detail** | [`GHOSTNODE.md`](GHOSTNODE.md) – every change with its files and tests                    |
+| **Licence**           | Combined work **AGPL-3.0-only** (`LICENSE`); upstream Mastodon files stay AGPL-3.0-or-later, details in [`GHOSTNODE.md`](GHOSTNODE.md) and `REUSE.toml`; the source link of the running server points here |
+| **Changes in detail** | [`GHOSTNODE.md`](GHOSTNODE.md) – every change with its files and tests; [`docs/upstream-patches.md`](docs/upstream-patches.md) – every modified file with date (AGPL-3.0 section 5 a) |
 
 ### What the fork adds
 
