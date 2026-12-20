@@ -34,7 +34,9 @@ PATCHES = File.join(ROOT, 'docs/upstream-patches.md')
 THIRD_PARTY = File.join(ROOT, 'docs/third-party.json')
 BASE_COMMIT = 'ba8e15a133'.freeze # upstream tag v5.0.4 (short form is resolved by git)
 BINARY_EXT = %w(png jpg jpeg gif svg ico woff woff2 ttf otf eot mp3 ogg gz map webp avif lock traineddata).freeze
-TP_FIELDS = %w(kind name version where source_url licence copyright note date adult).freeze
+TP_FIELDS = %w(kind name version where source_url licence licence_note copyright note date adult).freeze
+# Groups of the website page (ghostenode inc/modules/lizenzen.php LZ_KINDS); other kinds are silently not shown there.
+TP_KINDS = %w(code bibliothek programm daten medien nurgelesen).freeze
 
 def git(*args)
   out, status = Open3.capture2('git', '-C', ROOT, *args)
@@ -173,6 +175,8 @@ def check_third_party
     missing = TP_FIELDS - entry.keys
     problems = missing.map { |f| "docs/third-party.json entry #{i}: missing field #{f}" }
     problems << "docs/third-party.json entry #{i}: adult must be false" unless entry['adult'] == false
+    problems << "docs/third-party.json entry #{i}: kind must be one of #{TP_KINDS.join(', ')}" unless TP_KINDS.include?(entry['kind'])
+    problems << "docs/third-party.json entry #{i}: source_url must be https" unless entry['source_url'].to_s.start_with?('https://')
     problems
   end
 rescue JSON::ParserError => e

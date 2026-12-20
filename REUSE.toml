@@ -1,5 +1,5 @@
 version = 1
-SPDX-PackageName = "GhostNode Mastodon (GhostSocials)"
+SPDX-PackageName = "GhostSocials (GhostNode fork, derived from the source code of the Mastodon software)"
 SPDX-PackageSupplier = "GhostNode Labs"
 SPDX-PackageDownloadLocation = "https://github.com/ghostnode-labs/mastodon"
 
@@ -37,11 +37,18 @@ precedence = "closest"
 SPDX-FileCopyrightText = "Silkscreen font authors (subset made by Mastodon, see OFL.txt in the folder)"
 SPDX-License-Identifier = "OFL-1.1"
 
-# Roboto / Roboto Mono web fonts: no licence text in the tree; Roboto is published by Google under Apache-2.0. To be verified (docs/third-party.json).
+# Roboto 2.136 / Roboto Mono 2.000986 web fonts: no licence text in the tree; verified 2026-12-20 from the fonts' own
+# name tables (ID 0 copyright, ID 13 "Licensed under the Apache License, Version 2.0").
 [[annotations]]
-path = ["app/javascript/fonts/roboto/**", "app/javascript/fonts/roboto-mono/**"]
+path = ["app/javascript/fonts/roboto/**"]
 precedence = "closest"
-SPDX-FileCopyrightText = "Google Inc. (Roboto, Roboto Mono)"
+SPDX-FileCopyrightText = "2011 Google Inc."
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["app/javascript/fonts/roboto-mono/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2015 Google Inc."
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
@@ -56,13 +63,43 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2020-2024 Paweł Kuna"
 SPDX-License-Identifier = "MIT"
 
-# Emoji graphics in public/emoji: Mastodon ships Twemoji-style SVGs; no licence text in the tree.
-# Believed to be Twemoji graphics (CC-BY-4.0, "Twitter, Inc and other contributors"). TO BE VERIFIED before the first public release.
+# Emoji graphics in public/emoji (SVGs and the sprite sheets sheet_*.png): Twemoji - upstream names the set "Twemoji"
+# (config/locales/en.yml, simple_form.en.yml: emoji style setting). Twemoji graphics are CC-BY-4.0
+# ("Twitter, Inc and other contributors", https://github.com/jdecked/twemoji); no licence text in the Mastodon tree.
+# The *_border.svg files are Twemoji with an outline added by Mastodon (adaptation, same licence).
+# CC-BY-4.0 needs a visible attribution: website page "GhostSocials" (docs/third-party.json) and the About page (stage R9).
 [[annotations]]
 path = ["public/emoji/**"]
 precedence = "closest"
-SPDX-FileCopyrightText = "Twitter, Inc and other contributors (Twemoji graphics) - verify"
+SPDX-FileCopyrightText = "Twitter, Inc and other contributors (Twemoji)"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["public/emoji/*_border.svg"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Twitter, Inc and other contributors (Twemoji)", "2016-2026 Eugen Rochko & other Mastodon contributors (outline)"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Tesseract language data for the in-browser OCR of image descriptions (tesseract.js 7.0.0): tessdata is Apache-2.0.
+[[annotations]]
+path = ["public/ocr/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "Tesseract OCR project contributors (tessdata)"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Code of conduct: adapted from Contributor Covenant 3.0 (text in the file: CC BY-SA 4.0).
+[[annotations]]
+path = ["CODE_OF_CONDUCT.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = ["Organization for Ethical Source (Contributor Covenant)", "2016-2026 Eugen Rochko & other Mastodon contributors"]
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Test fixture photo (spec only, not shipped in the app): see spec/fabricators/assets/TEAPOT (Wikimedia Commons, CC BY-SA 3.0).
+[[annotations]]
+path = ["spec/fabricators/assets/utah_teapot.png", "spec/fabricators/assets/TEAPOT"]
+precedence = "closest"
+SPDX-FileCopyrightText = "Wikimedia Commons contributors (File:Utah_teapot_simple_2.png)"
+SPDX-License-Identifier = "CC-BY-SA-3.0"
 
 # 3. GhostNode own files (added in the fork; AGPL-3.0-only as decided for GhostSocials).
 [[annotations]]
