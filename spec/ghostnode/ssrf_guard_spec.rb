@@ -16,7 +16,7 @@ RSpec.describe 'SSRF guard' do # rubocop:disable RSpec/DescribeClass
         ::1 :: ::ffff:127.0.0.1 ::ffff:10.0.0.1 ::ffff:169.254.169.254 ::ffff:7f00:1 ::127.0.0.1 ::7f00:1
         ::ffff:0:127.0.0.1 ::ffff:0:7f00:1 64:ff9b::7f00:1 64:ff9b::a00:1 64:ff9b:1::1
         2002:7f00:1:: 2002:a00:1:: 2001:0:4136:e378:8000:63bf:3fff:fdd2 2001:db8::1 100::1
-        fc00::1 fd12:3456::1 fe80::1 fec0::1 ff02::1 5f00::1
+        fc00::1 fd12:3456::1 fe80::1 fec0::1 ff02::1 5f00::1 2001:2::1 100:0:0:1::1
       )
     end
 
@@ -25,7 +25,8 @@ RSpec.describe 'SSRF guard' do # rubocop:disable RSpec/DescribeClass
     end
 
     it 'lets ordinary public addresses through' do
-      %w(93.184.216.34 8.8.8.8 1.1.1.1 2606:4700::1111 2a00:1450:4001::1).each do |addr|
+      # includes neighbours of the GhostNode ranges (2001:3::/32 AMT and 2001:4860::/32 are global unicast)
+      %w(93.184.216.34 8.8.8.8 1.1.1.1 2606:4700::1111 2a00:1450:4001::1 2001:3::1 2001:4860:4860::8888 2a01:4f8::1).each do |addr|
         expect(described_class.private_address?(IPAddr.new(addr))).to be(false), "#{addr} should be public"
       end
     end
