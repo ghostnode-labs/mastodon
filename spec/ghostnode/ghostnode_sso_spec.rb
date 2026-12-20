@@ -93,6 +93,34 @@ RSpec.describe GhostnodeSso do
       expect(user.account.username).to eq 'Natsuki_1'
     end
 
+    # GhostNode R2 review: the suffix keeps the name within the 30-character limit
+    it 'shortens a 30-character name so the suffix still fits' do
+      long = 'a' * Account::USERNAME_LENGTH_LIMIT
+      Fabricate(:account, username: long)
+      user = User.find_for_omniauth(auth_for(uid: '47', nickname: long.upcase))
+
+      expect(user.account.username).to eq "#{'A' * (Account::USERNAME_LENGTH_LIMIT - 2)}_1"
+      expect(user.account.username.length).to eq Account::USERNAME_LENGTH_LIMIT
+    end
+
+    # GhostNode R2 review: a name collision never signs the GhostID user into the existing local account,
+    # not even when the e-mail matches (ALLOW_UNSAFE_AUTH_PROVIDER_REATTACH stays unset)
+    it 'never signs into an existing local account with the same name and e-mail' do
+      existing = Fabricate(:user, email: '48@example.com', account_attributes: { username: 'natsuki' })
+
+      expect { User.find_for_omniauth(auth_for(uid: '48', nickname: 'Natsuki')) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(Identity.where(user_id: existing.id)).to be_empty
+    end
+
+    it 'gives a colliding GhostID user an own account, never the existing one' do
+      existing = Fabricate(:user, account_attributes: { username: 'natsuki' })
+      user = User.find_for_omniauth(auth_for(uid: '49', nickname: 'natsuki'))
+
+      expect(user).to_not eq existing
+      expect(user.account).to_not eq existing.account
+      expect(Identity.find_by(provider: 'openid_connect', uid: '49').user).to eq user
+    end
+
     it 'signs an existing identity in without renaming it' do
       first = User.find_for_omniauth(auth_for(uid: '45', nickname: 'first'))
       again = User.find_for_omniauth(auth_for(uid: '45', nickname: 'renamed'))

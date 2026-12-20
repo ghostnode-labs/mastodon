@@ -117,9 +117,12 @@ module User::Omniauthable
       username = starting_username
       i        = 0
 
-      while Account.where(domain: nil).exists?(['lower(username) = ?', username.downcase]) # GhostNode fork (R2): case-insensitive like the username validator
+      # GhostNode fork (R2): case-insensitive like UniqueUsernameValidator, and the suffix never pushes the
+      # name over Account::USERNAME_LENGTH_LIMIT (a 30-character GhostID name plus "_1" made the sign-in fail)
+      while Account.with_username(username).with_domain(nil).exists?
         i       += 1
-        username = "#{starting_username}_#{i}"
+        suffix   = "_#{i}"
+        username = "#{starting_username.first(Account::USERNAME_LENGTH_LIMIT - suffix.length)}#{suffix}"
       end
 
       username
