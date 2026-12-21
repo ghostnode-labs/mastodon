@@ -866,7 +866,7 @@
   "ghostnode.photos.albums.empty": "Noch keine Alben.",
   "ghostnode.photos.albums.new": "Neues Album",
   "ghostnode.photos.albums.title": "Alben",
-  "ghostnode.photos.discover.empty": "Noch keine öffentlichen Bilder.",
+  "ghostnode.photos.discover.empty": "Noch keine Bilder hier. Es erscheinen nur öffentliche Bild-Beiträge von Konten dieses Servers, die unter Einstellungen → Öffentliches Profil „Mich beim Entdecken berücksichtigen“ eingeschaltet haben – ohne Inhaltswarnung, keine Antworten und keine geteilten Beiträge.",
   "ghostnode.photos.discover.intro": "Öffentliche Bilder dieses Servers, neueste zuerst. Sensible oder altersbeschränkte Beiträge erscheinen hier nie.",
   "ghostnode.photos.discover.title": "Bilder entdecken",
   "ghostnode.photos.editor.add": "Zum Album hinzufügen",

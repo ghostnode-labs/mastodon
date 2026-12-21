@@ -866,7 +866,7 @@
   "ghostnode.photos.albums.empty": "Pas encore d’albums.",
   "ghostnode.photos.albums.new": "Nouvel album",
   "ghostnode.photos.albums.title": "Albums",
-  "ghostnode.photos.discover.empty": "Pas encore d’images publiques.",
+  "ghostnode.photos.discover.empty": "Pas encore d’images ici. Seules les publications d’images publiques des comptes de ce serveur apparaissent, si le compte a activé « M'inclure dans les expériences de découverte » sous Préférences → Profil public – sans avertissement de contenu, sans réponses ni partages.",
   "ghostnode.photos.discover.intro": "Images publiques de ce serveur, les plus récentes d’abord. Les publications sensibles ou soumises à une limite d’âge n’apparaissent jamais ici.",
   "ghostnode.photos.discover.title": "Découvrir des images",
   "ghostnode.photos.editor.add": "Ajouter à l’album",

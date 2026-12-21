@@ -668,7 +668,7 @@
   "ghostnode.photos.albums.empty": "アルバムはまだありません。",
   "ghostnode.photos.albums.new": "新しいアルバム",
   "ghostnode.photos.albums.title": "アルバム",
-  "ghostnode.photos.discover.empty": "公開された画像はまだありません。",
+  "ghostnode.photos.discover.empty": "まだ画像はありません。このサーバーのアカウントによる公開の画像投稿のうち、設定 → 公開プロフィールで「Feature me in discovery experiences」を有効にしたアカウントのものだけが表示されます（閲覧注意の投稿、返信、ブーストは除く）。",
   "ghostnode.photos.discover.intro": "このサーバーの公開画像を新しい順に表示します。センシティブな投稿や年齢制限のある投稿は表示されません。",
   "ghostnode.photos.discover.title": "画像を探す",
   "ghostnode.photos.editor.add": "アルバムに追加",

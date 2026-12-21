@@ -92,7 +92,7 @@ export const DiscoverPhotos: React.FC<{ multiColumn?: boolean }> = ({
           <p className='gn-photos__empty'>
             <FormattedMessage
               id='ghostnode.photos.discover.empty'
-              defaultMessage='No public images yet.'
+              defaultMessage='No images here yet. Only public image posts from accounts on this server appear, and only if the account turned on “Feature me in discovery experiences” under Preferences → Public profile – no content warnings, no replies, no boosts.'
             />
           </p>
         )}

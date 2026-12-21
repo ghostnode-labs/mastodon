@@ -866,7 +866,7 @@
   "ghostnode.photos.albums.empty": "No albums yet.",
   "ghostnode.photos.albums.new": "New album",
   "ghostnode.photos.albums.title": "Albums",
-  "ghostnode.photos.discover.empty": "No public images yet.",
+  "ghostnode.photos.discover.empty": "No images here yet. Only public image posts from accounts on this server appear, and only if the account turned on “Feature me in discovery experiences” under Preferences → Public profile – no content warnings, no replies, no boosts.",
   "ghostnode.photos.discover.intro": "Public images from this server, newest first. Sensitive or age-restricted posts never appear here.",
   "ghostnode.photos.discover.title": "Discover images",
   "ghostnode.photos.editor.add": "Add to album",
