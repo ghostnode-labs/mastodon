@@ -16,7 +16,7 @@ Dates are commit dates on branch `ghostnode`; the commit ids make every change t
 | File | Date | Commit(s) | What / why |
 | --- | --- | --- | --- |
 | `README.md` | 2026-12-19, 2026-12-20 | `3a7570e946`, R0 review | Fork overview at the top (AGPL source offer, how updates work, licence of the combined work, no affiliation with Mastodon GmbH); original README unchanged below |
-| `config/mastodon.yml` | 2026-12-07 | `0f12adcd17` | Default source repository `ghostnode-labs/mastodon` and version metadata `ghostnode` (AGPL section 13 source link of the running version) |
+| `config/mastodon.yml` | 2026-12-07 | `0f12adcd17` | Default source repository `ghostnode-labs/mastodon` and version metadata `ghostnode` (AGPL section 13 source link of the running version); R9 (2026-12-21): `source.tag` falls back to `SOURCE_COMMIT` (set by the container build), so the source link shows the running commit |
 | `app/javascript/styles/application.scss` | 2026-12-07 | `ec6c03a384` | Imports the GhostNode theme and role marks (`@use 'ghostnode/...'`) |
 | `app/controllers/concerns/web_app_controller_concern.rb` | 2026-12-07 | `01159b3d9d` | Sign-in redirect decision uses `GhostnodeSso.one_click?` (one-click sign-in with GhostID) |
 | `app/helpers/application_helper.rb` | 2026-12-07 | `01159b3d9d` | Sign-in link goes straight to the single SSO provider when `GhostnodeSso.one_click?` |

@@ -8,7 +8,7 @@
     "licence": "AGPL-3.0-or-later",
     "licence_note": "Upstream-Dateien bleiben AGPL-3.0-or-later; eigene neue GhostNode-Dateien sind AGPL-3.0-only, das Gesamtwerk wird deshalb unter AGPL-3.0-only weitergegeben (REUSE.toml)",
     "copyright": "2016-2026 Eugen Rochko & other Mastodon contributors",
-    "note": "Unveränderte Dateien: docs/upstream-manifest.txt; jede Änderung mit Datum: docs/upstream-patches.md. Abgeleitet vom Quellcode der Mastodon-Software; kein Mastodon-Logo, nicht mit Mastodon GmbH verbunden oder von ihr unterstützt",
+    "note": "Unveränderte Dateien: docs/upstream-manifest.txt; jede Änderung mit Datum: docs/upstream-patches.md. Abgeleitet vom Quellcode der Mastodon-Software; kein Mastodon-Logo, nicht mit Mastodon GmbH verbunden oder von ihr unterstützt. Portierte Datei mit Herkunftskopf: app/lib/ghostnode/purge_guard.rb (aus app/workers/scheduler/suspended_user_cleanup_scheduler.rb, v5.0.4)",
     "date": "2026-12-20",
     "adult": false
   },

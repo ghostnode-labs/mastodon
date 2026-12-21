@@ -11,7 +11,7 @@ shared:
   source:
     base_url: <%= ENV.fetch('SOURCE_BASE_URL', nil)&.to_json %>
     repository: <%= ENV.fetch('GITHUB_REPOSITORY', 'ghostnode-labs/mastodon') %>
-    tag: <%= ENV.fetch('SOURCE_TAG', nil) %>
+    tag: <%= [ENV.fetch('SOURCE_TAG', nil), ENV.fetch('SOURCE_COMMIT', nil)].find { |v| v && !v.empty? } %> # GhostNode fork (R9): source link points at the running commit
   version:
     metadata: <%= ENV.fetch('MASTODON_VERSION_METADATA', 'ghostnode')&.to_json %>
     prerelease: <%= ENV.fetch('MASTODON_VERSION_PRERELEASE', nil)&.to_json %>
