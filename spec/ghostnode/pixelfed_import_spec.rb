@@ -90,10 +90,10 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
     end
 
     it 'never marks anything 18+ (sensitive stays sensitive)' do
-      expect(Ghostnode::Photos.adult_column?).to be false # the 18+ mark comes with a later stage and is not touched here
-      run_import
+      run_import # the importer never sets the per-post 18+ mark (R5b): imported posts keep the default false
       expect(Status.where(account: alice).where.not(id: nil).pluck(:id)).to all(be_present)
       expect(archive_status(s_nsfw).sensitive).to be true
+      expect(Status.where(account: alice).where(adult_mark: true)).to be_empty
     end
 
     it 'sends nothing: no request, no job, no notification, no timeline entry, no mention, no webhook' do
