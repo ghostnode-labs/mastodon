@@ -543,3 +543,27 @@ Changed own files: `app/lib/ghostnode/gate.rb` (`ghostnode_adult_view!` first be
 post also tells FASP providers `delete`), R4 albums bound to the mark (`app/models/ghost_album.rb`: marked posts through `AdultView.filter`, never in the
 ActivityPub collection or as cover, albums with only marked posts invisible without the gate and for other servers, hidden items kept when the owner saves
 without the gate; `app/controllers/activitypub/ghost_albums_controller.rb`; `app/lib/ghostnode/photos.rb`: `adult_column?` always true).
+
+## Stage R5c "18+ follow-up" (2026-12-21)
+
+Neutral names outside (API, bundle): `adult_mark` -> `gn_flag_k`, meta `ghostnode_adult` -> `gn_meta` (keys `a` switch, `b` question, `c`/`d` report reason),
+category `ghostnode_unmarked_sensitive` -> `gn_cat_x`, JS `COMPOSE_GN_FLAG_CHANGE`, `ComposeGnSwitch`, `gnSwitchOn`, `gnHint`. The column `statuses.adult_mark` keeps its internal name.
+
+Modified upstream files (marked `GHOSTNODE (R5c)`):
+
+| File | What / why |
+| --- | --- |
+| `config/initializers/paperclip.rb` | Filesystem `path` is a lambda: attachments flagged `ghostnode_private` live under `GHOSTSOZIALS_PRIVATE_MEDIA_ROOT` (outside `public/`) |
+| `config/routes.rb` | `GET /gn/m/:id/:which/:style/:exp/:viewer/:sig` (signed, short-lived media address) |
+| `db/schema.rb` | Generated: `media_attachments.ghostnode_private` + partial index |
+| `app/serializers/rest/media_attachment_serializer.rb` | Flagged attachments: signed address for a viewer behind the gate, otherwise nil |
+| `app/controllers/media_controller.rb` | Flagged attachments: 404 |
+| `app/controllers/tags_controller.rb`, `api/v1/tags_controller.rb`, `api/v1/timelines/tag_controller.rb` | Marked-only tag behaves like an unknown tag |
+| `app/controllers/api/v1/trends/tags_controller.rb`, `api/v1/featured_tags/suggestions_controller.rb`, `api/v1/featured_tags_controller.rb`, `api/v1/accounts/featured_tags_controller.rb`, `activitypub/collections_controller.rb`, `app/serializers/rest/profile_serializer.rb`, `app/services/tag_search_service.rb` | Marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/services/fetch_link_card_service.rb` | No link preview fetched for a marked post |
+| `app/serializers/rest/report_serializer.rb`, `app/views/admin/reports/index.html.haml`, `show.html.haml` | Marked posts not listed / counted without the gate; neutral note |
+| `app/controllers/api/v1/statuses_controller.rb`, `app/serializers/rest/status_serializer.rb`, `initial_state_serializer.rb`, `credential_account_serializer.rb`, JS files of R5b, `app/models/report.rb`, `config/locales/ghostnode.*.yml` | Neutral names (see above); locale: `ghostnode.neutral_notice.*` |
+| `app/lib/ghostnode/site_api.rb` (own) | New outgoing act `report.adult` |
+
+Added own files: `db/migrate/20261221160000_add_private_flag_to_media_attachments.rb`, `app/lib/ghostnode/{private_media,adult_tags,adult_reports,neutral_notice}.rb`,
+`app/controllers/ghostnode/private_media_controller.rb`, `app/workers/ghostnode/adult_report_worker.rb`, `spec/ghostnode/{private_media,adult_followup}_spec.rb`.

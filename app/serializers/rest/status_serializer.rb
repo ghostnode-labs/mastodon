@@ -42,7 +42,8 @@ class REST::StatusSerializer < ActiveModel::Serializer
     object.quote if object.quote&.acceptable?
   end
 
-  def gn_flag_k # GHOSTNODE (R5c): neutral key for the mark (the column keeps its internal name)
+  # GHOSTNODE (R5c): neutral key for the mark (the column keeps its internal name)
+  def gn_flag_k
     true
   end
 

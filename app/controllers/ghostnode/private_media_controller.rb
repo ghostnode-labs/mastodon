@@ -21,7 +21,7 @@ module Ghostnode
       response.headers['X-Content-Type-Options'] = 'nosniff'
       response.headers['Content-Security-Policy'] = "default-src 'none'; sandbox"
       response.headers['Referrer-Policy'] = 'no-referrer'
-      head :ok
+      head 200
     rescue
       deny
     end
@@ -30,7 +30,7 @@ module Ghostnode
 
     def deny
       response.headers['Cache-Control'] = 'no-store'
-      head :not_found
+      head 404
     end
   end
 end

@@ -143,7 +143,7 @@ module Ghostnode
 
     # the files of every attachment of the post lie where the mark says (marked = private). Idempotent.
     def sync_status(status)
-      want = status.adult_mark? ? true : false
+      want = status.adult_mark? || false
       MediaAttachment.local.where(status_id: status.id).where.not(ghostnode_private: want).find_each { |media| sync(media, want) }
     end
 
@@ -198,12 +198,12 @@ module Ghostnode
     def sweep(limit: 500)
       moved = 0
       Status.unscoped.where(id: MediaAttachment.local.where.not(status_id: nil).where(ghostnode_private: false).select(:status_id), adult_mark: true)
-            .limit(limit).find_each do |status|
+        .limit(limit).find_each do |status|
         ActiveRecord::Base.transaction { sync_status(status) }
         moved += 1
       end
       Status.unscoped.where(id: MediaAttachment.local.where(ghostnode_private: true).select(:status_id), adult_mark: false)
-            .limit(limit).find_each do |status|
+        .limit(limit).find_each do |status|
         ActiveRecord::Base.transaction { sync_status(status) }
         moved += 1
       end
