@@ -46,6 +46,14 @@ module Ghostnode
         scope.where(adult_mark: false).where(NOT_IMPORTED_SQL) # never marked posts in a public grid; NULL stays out; no imported archive posts
       end
 
+      # R9 (load test): the serializer asks every attachment for its account (MediaAttachment#on_hold?); Status.preload_cacheable_associations
+      # does not load that, so a page of N posts cost N extra queries. One query for the whole page instead.
+      def preload_media_accounts(statuses)
+        media = statuses.flat_map { |status| status.media_attachments.to_a }
+        ActiveRecord::Associations::Preloader.new(records: media, associations: :account).call if media.any?
+        statuses
+      end
+
       # Is this post allowed in the public ActivityPub collection of an album?
       def federable?(status)
         (status.public_visibility? || status.unlisted_visibility?) && status.reblog_of_id.nil? && !adult_marked?(status)

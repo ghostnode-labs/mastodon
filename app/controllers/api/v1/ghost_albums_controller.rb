@@ -35,7 +35,8 @@ class Api::V1::GhostAlbumsController < Api::BaseController
   end
 
   def statuses
-    items = @album.statuses_for(current_account)
+    items = preload_collection(@album.statuses_for(current_account), Status) # R9: one query per association instead of one per post
+    ::Ghostnode::Photos.preload_media_accounts(items)
     render json: items, each_serializer: REST::StatusSerializer, relationships: StatusRelationshipsPresenter.new(items, current_account&.id)
   end
 

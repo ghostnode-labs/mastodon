@@ -14,6 +14,7 @@ class Api::V1::GhostPhotosController < Api::V1::Timelines::BaseController
   def index
     cache_if_unauthenticated!
     @statuses = preload_collection(feed.get(limit_param(DEFAULT_LIMIT), max_id: params[:max_id], since_id: params[:since_id], min_id: params[:min_id]), Status)
+    ::Ghostnode::Photos.preload_media_accounts(@statuses)
     render json: @statuses, each_serializer: REST::StatusSerializer, relationships: StatusRelationshipsPresenter.new(@statuses, current_user&.account_id)
   end
 
