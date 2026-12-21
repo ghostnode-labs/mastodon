@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { Globals } from '@react-spring/web';
 
 import { startGhostnodeLayout } from '@/ghostnode/layout'; // GhostNode fork: full-width masonry
+import { startMediaRefresh } from '@/ghostnode/media/refresh'; // GhostNode fork (R5d): fresh address when a private media address ran out
 import * as perf from '@/mastodon/utils/performance';
 import { setupBrowserNotifications } from 'mastodon/actions/notifications';
 import Mastodon from 'mastodon/containers/mastodon';
@@ -42,6 +43,7 @@ function main() {
     );
     store.dispatch(setupBrowserNotifications());
     startGhostnodeLayout(); // GhostNode fork
+    startMediaRefresh(); // GhostNode fork (R5d)
 
     if (
       me &&

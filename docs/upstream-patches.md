@@ -593,3 +593,13 @@ Per-file rows (R5c, one line per changed upstream file):
 | `app/mailers/user_mailer.rb` | 2026-12-21 | R5c review: the warning mail of a moderation action leaves marked posts out (nothing of a marked post in a mail) |
 | `app/views/admin/accounts/moderation_actions/new.html.haml` | 2026-12-21 | R5c review: count of the reported posts the viewer may see |
 | `app/views/admin/accounts/moderation_actions/preview.html.haml` | 2026-12-21 | R5c review: marked posts not listed without the gate |
+
+## Stage R5d (follow-ups of the R5c review)
+
+Changed upstream files (one line per file):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/javascript/mastodon/main.tsx` | 2026-12-21 | R5d: starts `startMediaRefresh` (ghostnode/media/refresh.ts): when a private media address ran out, the status is refetched once and the fresh address is put in place |
+
+Added own files: `app/javascript/ghostnode/media/refresh.{ts,test.ts}`. Own files changed (not upstream): `app/lib/ghostnode/private_media.rb` (ENV `GHOSTSOZIALS_PRIVATE_MEDIA_TTL` 60..3600 default 300, 15 s gate answer cache for the delivery, row lock when moving files), `app/controllers/ghostnode/private_media_controller.rb`, `spec/ghostnode/private_media_spec.rb`.

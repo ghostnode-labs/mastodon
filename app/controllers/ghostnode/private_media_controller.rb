@@ -7,11 +7,11 @@
 # valid short-lived HMAC address + the viewer in the address passes the gate right now (fresh, fail closed). Everything else -
 # wrong or expired signature, no gate, panic, website unreachable, unknown or unflagged attachment - is the same bare 404.
 # The file itself is sent by the web server (X-Accel-Redirect to an internal location with the private root as alias); this
-# controller never reads the file. A plain ActionController::Base on purpose: no session, no cookies, no layout.
+# controller never reads the file. R5d: the gate answer per viewer is kept for 15 s (Ghostnode::PrivateMedia.gate_open?, a panic still wins within 5 s). A plain ActionController::Base on purpose: no session, no cookies, no layout.
 module Ghostnode
   class PrivateMediaController < ActionController::Base # rubocop:disable Rails/ApplicationController
     def show
-      result = Ghostnode::PrivateMedia.resolve(params[:id], params[:which], params[:style], params[:exp], params[:viewer], params[:sig])
+      result = Ghostnode::PrivateMedia.resolve(params[:id], params[:which], params[:style], params[:exp], params[:viewer], params[:sig], cache_gate: true)
       return deny if result.nil?
 
       relative, content_type = result

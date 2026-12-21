@@ -283,6 +283,182 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
     end
   end
 
+  describe 'lifetime of the address (R5d)' do
+    it 'defaults to 300 seconds and is set by GHOSTSOZIALS_PRIVATE_MEDIA_TTL, clamped to 60..3600' do
+      expect(Ghostnode::PrivateMedia.ttl({})).to eq 300
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '900' })).to eq 900
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '10' })).to eq 60
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '999999' })).to eq 3600
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => 'abc' })).to eq 300
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '-5' })).to eq 300
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '' })).to eq 300
+    end
+
+    it 'signs and accepts addresses up to the configured lifetime, no longer' do
+      post_marked
+      now = Time.now.to_i
+      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '900') do
+        path = signed_path(now: now)
+        expect(path.split('/')[6].to_i).to eq(now + 900)
+        get path
+        expect(response).to have_http_status(200)
+        get signed_path(now: now + 100) # signed for later than now + ttl is refused
+        expect(response).to have_http_status(404)
+      end
+      # the same long address is refused when the lifetime is back at the default
+      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '900') { @long = signed_path(now: now) }
+      get @long
+      expect(response).to have_http_status(404)
+    end
+  end
+
+  describe 'gate answer cache of the delivery (R5d)' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before do
+      post_marked
+      allow(Rails).to receive(:cache).and_return(cache)
+      Ghostnode::Gate.invalidate_all
+      allow(Ghostnode::Gate).to receive(:adult?).and_call_original
+    end
+
+    it 'asks the gate once per viewer within 15 seconds (positive answer)' do
+      2.times do
+        get signed_path
+        expect(response).to have_http_status(200)
+      end
+      expect(Ghostnode::Gate).to have_received(:adult?).once
+    end
+
+    it 'asks the gate again after 15 seconds' do
+      get signed_path
+      travel 16.seconds do
+        get signed_path
+        expect(response).to have_http_status(200)
+      end
+      expect(Ghostnode::Gate).to have_received(:adult?).twice
+    end
+
+    it 'keeps a negative answer for 15 seconds as well' do
+      stub_gate(adult_subs: ['42'])
+      get signed_path
+      expect(response).to have_http_status(404)
+      stub_gate # the viewer would pass now
+      get signed_path
+      expect(response).to have_http_status(404)
+      expect(Ghostnode::Gate).to have_received(:adult?).once
+      travel 16.seconds do
+        get signed_path
+        expect(response).to have_http_status(200)
+      end
+    end
+
+    it 'keeps the answers apart per viewer' do
+      get signed_path(media, viewer.account)
+      get signed_path(media, author.account)
+      expect(Ghostnode::Gate).to have_received(:adult?).twice
+    end
+
+    it 'lets a panic win at once, although a "yes" is cached (the global state is read on every request)' do
+      get signed_path
+      expect(response).to have_http_status(200)
+      stub_gate(panic: true)
+      get signed_path
+      expect(response).to have_http_status(404)
+      expect(response.headers).to_not have_key('X-Accel-Redirect')
+    end
+
+    it 'denies on any error and caches nothing then' do
+      allow(Ghostnode::Gate).to receive(:adult?).and_raise(StandardError, 'boom')
+      get signed_path
+      expect(response).to have_http_status(404)
+      expect(cache.read("ghostnode:private_media:gate:#{viewer.account_id}")).to be_nil
+      allow(Rails.cache).to receive(:read).and_raise(StandardError, 'cache down')
+      get signed_path
+      expect(response).to have_http_status(404)
+    end
+
+    it 'checks the signature before the cache (a forged address never reaches it)' do
+      get signed_path.sub(%r{/[A-Za-z0-9_-]{43}\z}, "/#{'A' * 43}")
+      expect(response).to have_http_status(404)
+      expect(Ghostnode::Gate).to_not have_received(:adult?)
+    end
+
+    it 'does not cache for callers that ask for a fresh answer (default of resolve)' do
+      path = signed_path
+      2.times do
+        id, kind, style, exp, viewer_id, sig = path.split('/')[3..]
+        expect(Ghostnode::PrivateMedia.resolve(id, kind, style, exp, viewer_id, sig)).to be_present
+      end
+      expect(Ghostnode::Gate).to have_received(:adult?).twice
+    end
+  end
+
+  describe 'moving one attachment (R5d)' do
+    let(:status) { Fabricate(:status, account: author.account, text: 'x') }
+
+    before { media.update_columns(status_id: status.id) }
+
+    def sqls_during
+      sqls = []
+      callback = ->(*, payload) { sqls << payload[:sql] }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { yield }
+      sqls
+    end
+
+    it 'takes a row lock on the attachment before it moves any file' do
+      status.update_columns(adult_mark: true)
+      sqls = sqls_during { ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(media.reload, true) } }
+      lock_index = sqls.index { |sql| sql.include?('media_attachments') && sql.include?('FOR UPDATE') }
+      expect(lock_index).to be_present
+      expect(media.reload).to be_ghostnode_private
+    end
+
+    it 'does nothing when another move already happened (stale copy in memory, flag wrong in memory)' do
+      stale = MediaAttachment.find(media.id)
+      status.update_columns(adult_mark: true)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync_status(status.reload) }
+      expect(media.reload).to be_ghostnode_private
+      private_path = media.file.path(:original)
+
+      expect(FileUtils).to_not receive(:cp)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(stale, true) }
+      expect(stale).to be_ghostnode_private # learned the real place under the lock
+      expect(File.file?(private_path)).to be true
+    end
+
+    it 'moves back based on the real place, not on the stale flag in memory' do
+      status.update_columns(adult_mark: true)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync_status(status.reload) }
+      stale = MediaAttachment.find(media.id) # flag true
+      status.update_columns(adult_mark: false)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync_status(status.reload) } # now public again
+      expect(media.reload).to_not be_ghostnode_private
+      public_path = media.file.path(:original)
+      expect(File.file?(public_path)).to be true
+
+      # the stale copy still says "private": a second unmark through it must neither copy nor lose the file
+      expect(FileUtils).to_not receive(:cp)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(stale, false) }
+      expect(File.file?(public_path)).to be true
+      expect(media.reload).to_not be_ghostnode_private
+    end
+
+    it 'two alternating moves of the same attachment keep exactly one copy of each file' do
+      status.update_columns(adult_mark: true)
+      a = MediaAttachment.find(media.id)
+      b = MediaAttachment.find(media.id)
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(a, true) }
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(b, false) }
+      ActiveRecord::Base.transaction { Ghostnode::PrivateMedia.sync(a, true) }
+      media.reload
+      expect(media).to be_ghostnode_private
+      expect(File.file?(media.file.path(:original))).to be true
+      media.ghostnode_private = false
+      expect(File.exist?(media.file.path(:original))).to be false
+    end
+  end
+
   describe 'secret' do
     it 'derives the key from the secret base when no own secret is set, and prefers an own one' do
       path = signed_path

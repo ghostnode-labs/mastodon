@@ -15,13 +15,15 @@
 #
 # Delivery: Ghostnode::PrivateMediaController answers GET /gn/m/<id>/<file|thumb>/<style>/<exp>/<viewer>/<sig>. The signature is an
 # HMAC-SHA256 over id, kind, style, expiry and the viewer (key: ENV GHOSTSOZIALS_MEDIA_SECRET, else derived from SECRET_KEY_BASE
-# with HKDF), the expiry is at most TTL seconds ahead. The controller asks the gate for that viewer, fresh, fail closed; without it
+# with HKDF), the expiry is at most .ttl seconds ahead (ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, 60..3600). The controller asks the gate for that viewer, fresh, fail closed; without it
 # (wrong or expired signature, no gate, panic, website unreachable) the answer is 404. Only then it answers X-Accel-Redirect to an
 # internal web server location (ENV GHOSTSOZIALS_PRIVATE_MEDIA_INTERNAL, default /gn-private) that has the private root as alias.
 # Only file-system storage is supported (not S3 / Swift / Azure): with another storage marking a post that has media fails (422).
 module Ghostnode
   module PrivateMedia
-    TTL = 300 # seconds a signed address stays valid (the maximum accepted by the check, too)
+    TTL = 300 # default: seconds a signed address stays valid (the maximum accepted by the check, too); see .ttl
+    TTL_RANGE = (60..3600)
+    GATE_CACHE_SECONDS = 15
     KINDS = { 'f' => :file, 't' => :thumbnail }.freeze
     SAFE_PATH_RE = %r{\A[A-Za-z0-9._/-]+\z}
     SIG_RE = /\A[A-Za-z0-9_-]{43}\z/
@@ -52,6 +54,15 @@ module Ghostnode
       %r{\A/[A-Za-z0-9_-]{1,64}\z}.match?(value) ? value : '/gn-private'
     end
 
+    # R5d: seconds a signed address stays valid - ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, clamped to 60..3600
+    # (clients keep the status JSON with the address for a while; a longer life only lengthens how long a leaked address works)
+    def ttl(env = ENV)
+      raw = env['GHOSTSOZIALS_PRIVATE_MEDIA_TTL'].to_s.strip
+      return TTL unless /\A[0-9]{1,9}\z/.match?(raw)
+
+      raw.to_i.clamp(TTL_RANGE.begin, TTL_RANGE.end)
+    end
+
     def filesystem?
       Paperclip::Attachment.default_options[:storage] == :filesystem
     end
@@ -80,7 +91,7 @@ module Ghostnode
     # path of the signed address for the viewer (Account or id); kind 'f' (file) / 't' (thumbnail)
     def path(media, kind, style, viewer, now: Time.now.to_i)
       viewer_id = viewer.respond_to?(:id) ? viewer.id : viewer.to_i
-      exp = now + TTL
+      exp = now + ttl
       "/gn/m/#{media.id}/#{kind}/#{style}/#{exp}/#{viewer_id}/#{sign(media.id, kind, style, exp, viewer_id)}"
     end
 
@@ -88,7 +99,7 @@ module Ghostnode
       return false unless SIG_RE.match?(sig.to_s) && KINDS.key?(kind.to_s) && STYLE_RE.match?(style.to_s)
 
       exp = exp.to_i
-      return false if exp < now || exp > now + TTL
+      return false if exp < now || exp > now + ttl
 
       ActiveSupport::SecurityUtils.secure_compare(sign(id.to_i, kind, style, exp, viewer.to_i), sig.to_s)
     rescue
@@ -98,11 +109,11 @@ module Ghostnode
     # --- delivery -------------------------------------------------------------------------------
 
     # the check behind the controller: -> [path below the private root, content type] or nil (404). Never raises.
-    def resolve(id, kind, style, exp, viewer, sig, now: Time.now.to_i)
+    def resolve(id, kind, style, exp, viewer, sig, now: Time.now.to_i, cache_gate: false)
       return nil unless signature_ok?(id, kind, style, exp, viewer, sig, now: now)
 
       account = Account.local.find_by(id: viewer.to_i)
-      return nil unless account && Ghostnode::Gate.adult?(account) # fresh, fail closed (panic, 18+ off, website unreachable ...)
+      return nil unless account && gate_open?(account, cache: cache_gate) # fail closed (panic, 18+ off, website unreachable ...)
 
       media = MediaAttachment.find_by(id: id.to_i)
       return nil unless media&.ghostnode_private? && media.local? && marked_status?(media)
@@ -123,6 +134,27 @@ module Ghostnode
       [relative, Rack::Mime.mime_type(File.extname(file), 'application/octet-stream')]
     rescue
       nil
+    end
+
+    # R5d: the gate for one viewer. Without cache: fresh every time. With cache (the controller: one page can load dozens of files):
+    # the positive AND the negative answer per viewer are kept for GATE_CACHE_SECONDS (15, the same bound the gate itself uses for
+    # its short answers). A panic still wins quickly: the global state (panic / 18+ off / website degraded, cached 5 s by the gate
+    # itself) is read on EVERY request before any cached "yes" is used, so a cached yes lives at most 5 s into a panic; a single
+    # person losing the right (ban, role change, age) can keep seeing files for up to 15 s - never longer, and the signed address
+    # is short-lived anyway. Any error (cache, website, state) = deny, nothing is cached then.
+    def gate_open?(account, cache: false)
+      return Ghostnode::Gate.adult?(account) unless cache
+      return false if Ghostnode::Gate.adult_off?
+
+      key = "ghostnode:private_media:gate:#{account.id}"
+      cached = Rails.cache.read(key)
+      return cached == 'y' unless cached.nil?
+
+      allowed = Ghostnode::Gate.adult?(account) == true
+      Rails.cache.write(key, allowed ? 'y' : 'n', expires_in: GATE_CACHE_SECONDS.seconds)
+      allowed
+    rescue
+      false
     end
 
     def marked_status?(media)
@@ -162,9 +194,24 @@ module Ghostnode
       end
     end
 
-    # moves the files of one attachment to the private (want = true) or the public storage and sets the flag
+    # moves the files of one attachment to the private (want = true) or the public storage and sets the flag.
+    # R5d: under a row lock (SELECT ... FOR UPDATE on the attachment, held until the surrounding transaction ends - the source files are
+    # deleted only after that commit), so two moves of the same attachment (mark and unmark at the same time, an edit and the sweep) can
+    # never interleave; the real place is read again under the lock, a caller holding a stale copy in memory changes nothing.
     def sync(media, want)
-      return if media.ghostnode_private? == want || !media.local?
+      return unless media.local?
+
+      MediaAttachment.transaction do
+        current = MediaAttachment.lock.where(id: media.id).pick(:ghostnode_private)
+        next if current.nil? # deleted meanwhile
+
+        media.ghostnode_private = current # the real place (the in-memory flag may be stale)
+        media.clear_attribute_changes([:ghostnode_private])
+        move_files(media, want) unless current == want
+      end
+    end
+
+    def move_files(media, want)
       raise Unavailable, 'private media storage not available' unless available?
 
       from = paths(media)
