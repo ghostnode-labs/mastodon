@@ -16,6 +16,8 @@ import { displayMedia, useBlurhash } from '@/mastodon/initial_state';
 import type { MediaAttachment } from '@/mastodon/models/status';
 import { useAppDispatch, useAppSelector } from '@/mastodon/store';
 
+import { linkAriaLabel } from './a11y';
+
 const messages = defineMessages({
   open: {
     id: 'ghostnode.photos.tile.open',
@@ -108,7 +110,7 @@ export const PhotoTile: React.FC<{ statusId: string }> = ({ statusId }) => {
         className='gn-ptile__link'
         href={`/@${account?.get('acct') as string}/${statusId}`}
         onClick={handleClick}
-        aria-label={label}
+        aria-label={linkAriaLabel(shown, description, label)}
       >
         {shown && (
           <img
@@ -123,6 +125,8 @@ export const PhotoTile: React.FC<{ statusId: string }> = ({ statusId }) => {
       {shown && count > 1 && (
         <span
           className='gn-ptile__count'
+          role='img'
+          aria-label={intl.formatMessage(messages.count, { count })}
           title={intl.formatMessage(messages.count, { count })}
         >
           {count}

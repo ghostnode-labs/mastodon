@@ -67,7 +67,7 @@ html:not([data-color-scheme]) {
   --color-bg-disabled: #3a4456;
   --color-bg-brand-base: #38d5e6;
   --color-bg-brand-base-hover: #22b8c9;
-  --color-bg-brand-soft: #0e3439;
+  --color-bg-brand-soft: #0b2a2f; /* R9: Text auf dieser Fläche ≥ 4.5:1 (vorher #0e3439: 4.44 / 4.26) */
   --color-bg-brand-softest: #082226;
   --color-bg-error-base: #f55;
   --color-bg-error-base-hover: #e64545;
@@ -87,6 +87,7 @@ html:not([data-color-scheme]) {
   --color-border-success-soft: #0f3a1d;
   --outline-focus-default: 2px solid #f3c262; /* --gn-focus */
   --gn-focus: #f3c262;
+  --gn-control-border: #7a8aa0; /* R9: Rand von Eingabefeldern ≥ 3:1 gegen Fläche (WCAG 1.4.11) */
 }
 
 /* ---- hell: Thema „light“ (Schnee) – wer in Mastodon „Hell“ oder das System-Hell nutzt */
@@ -135,6 +136,7 @@ html[data-color-scheme='light'] {
   --color-border-success-soft: #d6f0de;
   --outline-focus-default: 2px solid #07688a; /* --gn-focus (hell) */
   --gn-focus: #07688a;
+  --gn-control-border: #5f6e84; /* R9: Rand von Eingabefeldern ≥ 3:1 */
 }
 
 /* ---- erhöhter Kontrast (Mastodon-Einstellung oder System „Mehr Kontrast“) */
