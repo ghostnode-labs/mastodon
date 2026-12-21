@@ -567,3 +567,24 @@ Modified upstream files (marked `GHOSTNODE (R5c)`):
 
 Added own files: `db/migrate/20261221160000_add_private_flag_to_media_attachments.rb`, `app/lib/ghostnode/{private_media,adult_tags,adult_reports,neutral_notice}.rb`,
 `app/controllers/ghostnode/private_media_controller.rb`, `app/workers/ghostnode/adult_report_worker.rb`, `spec/ghostnode/{private_media,adult_followup}_spec.rb`.
+
+Per-file rows (R5c, one line per changed upstream file):
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/controllers/activitypub/collections_controller.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/controllers/api/v1/accounts/featured_tags_controller.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/controllers/api/v1/featured_tags/suggestions_controller.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/controllers/api/v1/featured_tags_controller.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/serializers/rest/profile_serializer.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/services/tag_search_service.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/controllers/api/v1/trends/tags_controller.rb` | 2026-12-21 | R5c: marked-only tags left out (`Ghostnode::AdultTags`) |
+| `app/controllers/api/v1/tags_controller.rb` | 2026-12-21 | R5c: a tag only marked posts use answers like an unknown tag |
+| `app/controllers/api/v1/timelines/tag_controller.rb` | 2026-12-21 | R5c: a tag only marked posts use answers like an unknown tag |
+| `app/controllers/tags_controller.rb` | 2026-12-21 | R5c: a tag only marked posts use answers like an unknown tag |
+| `app/controllers/media_controller.rb` | 2026-12-21 | R5c: flagged (private) attachments answer 404 |
+| `app/serializers/rest/media_attachment_serializer.rb` | 2026-12-21 | R5c: signed short-lived address for flagged attachments, nil without the gate |
+| `app/serializers/rest/report_serializer.rb` | 2026-12-21 | R5c: marked posts not listed without the gate |
+| `app/services/fetch_link_card_service.rb` | 2026-12-21 | R5c: no link preview for a marked post |
+| `app/views/admin/reports/index.html.haml` | 2026-12-21 | R5c: count of visible reported posts |
+| `config/initializers/paperclip.rb` | 2026-12-21 | R5c: path lambda, private root for flagged attachments |
