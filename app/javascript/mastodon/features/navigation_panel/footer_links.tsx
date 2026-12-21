@@ -83,7 +83,7 @@ export const FooterLinks: React.FC<{
         </ul>
       </section>
 
-      {/* GhostNode fork: GhostSozial version line; links to joinmastodon.org (apps, help, feedback) removed (docs/branding.md) */}
+      {/* GhostNode fork: GhostSocials version line; links to joinmastodon.org (apps, help, feedback) removed (docs/branding.md) */}
       <section>
         <h2 className={classes.heading}>
           <VersionLine />

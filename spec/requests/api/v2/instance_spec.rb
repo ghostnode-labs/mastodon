@@ -18,7 +18,7 @@ RSpec.describe 'Instances' do
 
         expect(response.parsed_body)
           .to be_present
-          .and include(title: 'GhostSozial')
+          .and include(title: 'GhostSocials')
           .and include_api_versions
           .and include_configuration_limits
       end
@@ -36,7 +36,7 @@ RSpec.describe 'Instances' do
 
         expect(response.parsed_body)
           .to be_present
-          .and include(title: 'GhostSozial')
+          .and include(title: 'GhostSocials')
           .and include_api_versions
           .and include_configuration_limits
       end

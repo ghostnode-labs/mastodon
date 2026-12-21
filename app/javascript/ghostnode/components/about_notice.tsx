@@ -13,7 +13,7 @@ export const AboutNotice: React.FC = () => (
   <p data-ghostnode-about-notice="">
     <FormattedMessage
       id="ghostnode.about.based_on"
-      defaultMessage="GhostSozial is based on the source code of the {mastodon} software (AGPL-3.0) and is not affiliated with or endorsed by Mastodon GmbH."
+      defaultMessage="GhostSocials is based on the source code of the {mastodon} software (AGPL-3.0) and is not affiliated with or endorsed by Mastodon GmbH."
       values={{
         mastodon: (
           <a href={MASTODON_SOURCE_URL} target="_blank" rel="noopener">

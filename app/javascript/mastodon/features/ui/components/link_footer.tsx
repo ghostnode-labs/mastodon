@@ -80,9 +80,9 @@ export const LinkFooter: React.FC<{
           )}
         </ul>
       </section>
-      {/* GhostNode fork: no joinmastodon.org links, version line with GhostSozial first (docs/branding.md) */}
+      {/* GhostNode fork: no joinmastodon.org links, version line with GhostSocials first (docs/branding.md) */}
       <section>
-        <h2 className={classes.heading}>GhostSozial:</h2>
+        <h2 className={classes.heading}>GhostSocials:</h2>
         <ul className={classes.list}>
           <li>
             <Link to='/keyboard-shortcuts'>

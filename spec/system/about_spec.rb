@@ -7,7 +7,7 @@ RSpec.describe 'About page' do
     visit about_path
 
     expect(page)
-      .to have_css('noscript', text: /GhostSozial/)
+      .to have_css('noscript', text: /GhostSocials/)
       .and have_css('body', class: 'app-body')
   end
 end
