@@ -296,6 +296,12 @@ module Ghostnode
         nil
       end
 
+      # GHOSTNODE (R5d): the current cache epoch (global + per person) as a string for other caches that must follow user.changed /
+      # state.changed (Ghostnode::PrivateMedia.gate_open?). Never matches when Redis is unreadable (=> no caching there).
+      def cache_epoch(sub = nil)
+        epochs(sub).join(':')
+      end
+
       # state.changed: forget all cached gate answers and the state
       def invalidate_all
         with_redis do |r|

@@ -343,10 +343,9 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       stub_gate(adult_subs: ['42'])
       get signed_path
       expect(response).to have_http_status(404)
-      stub_gate # the viewer would pass now
+      allow(Ghostnode::Gate).to receive(:adult?).and_return(true) # the viewer would pass now (no user.changed: same epoch)
       get signed_path
       expect(response).to have_http_status(404)
-      expect(Ghostnode::Gate).to have_received(:adult?).once
       travel 16.seconds do
         get signed_path
         expect(response).to have_http_status(200)
@@ -374,6 +373,28 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       expect(response).to have_http_status(404)
       expect(cache.read("ghostnode:private_media:gate:#{viewer.account_id}")).to be_nil
       allow(Rails.cache).to receive(:read).and_raise(StandardError, 'cache down')
+      get signed_path
+      expect(response).to have_http_status(404)
+    end
+
+    it 'does not use a cached yes after user.changed (the gate epoch is part of the key)' do
+      get signed_path
+      expect(response).to have_http_status(200)
+      stub_gate(adult_subs: ['42']) # the viewer lost the right
+      Ghostnode::Gate.invalidate_user('43')
+      get signed_path
+      expect(response).to have_http_status(404)
+    end
+
+    it 'denies a suspended viewer and a disabled user even when the gate would say yes' do
+      viewer.account.suspend!
+      get signed_path
+      expect(response).to have_http_status(404)
+      viewer.account.unsuspend!
+      get signed_path
+      expect(response).to have_http_status(200)
+      viewer.update_columns(disabled: true)
+      Rails.cache.clear
       get signed_path
       expect(response).to have_http_status(404)
     end
@@ -465,6 +486,24 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       ClimateControl.modify(GHOSTSOZIALS_MEDIA_SECRET: 'a' * 40) do
         expect(Ghostnode::PrivateMedia.signature_ok?(media.id, 'f', 'original', path.split('/')[6], viewer.account_id, path.split('/').last)).to be false
       end
+    end
+  end
+
+  describe 'logging (R5d)' do
+    it 'writes nothing of the signed address to the Rails log, while other requests are logged' do
+      io = StringIO.new
+      logger = ActiveSupport::Logger.new(io)
+      allow(Rails).to receive(:logger).and_return(logger)
+      get signed_path
+      get '/api/v1/instance'
+      log = io.string
+      expect(log).to_not include('/gn/m/')
+      expect(log).to include('/api/v1/instance')
+    end
+
+    it 'puts the action on the lograge ignore list (lograge is loaded in production only, so the initializer is checked)' do
+      source = Rails.root.join('config/initializers/ghostnode_private_media_log.rb').read
+      expect(source).to include("config.lograge.ignore_actions").and include("'Ghostnode::PrivateMediaController#show'")
     end
   end
 end

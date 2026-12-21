@@ -12,6 +12,7 @@ import { store } from 'mastodon/store';
 const MEDIA_PATH = /\/gn\/m\/(\d+)\/([ft])\/([a-z_]{1,16})\//;
 const RETRIED = 'gnMediaRetried';
 const MIN_REFETCH_MS = 10_000;
+const MIN_RETRY_MS = 60_000;
 
 export interface FreshAttachment {
   id: string;
@@ -79,13 +80,21 @@ export async function refreshOnError(
 ): Promise<boolean> {
   if (!['IMG', 'VIDEO', 'AUDIO', 'SOURCE'].includes(element.tagName)) return false;
   const current = element.getAttribute('src') ?? '';
-  if (!mediaKey(current) || element.dataset[RETRIED] === '1') return false;
-  element.dataset[RETRIED] = '1'; // once per element: no loop, whatever happens next
+  if (!mediaKey(current)) return false;
+  // at most one attempt per minute and element (the shortest address life is 60 s): no loop, whatever happens next; when a refreshed
+  // address runs out later because the page stayed open, the element may try again
+  const attemptedAt = Number(element.dataset[RETRIED] ?? '0');
+  const stamp = deps.now();
+  if (attemptedAt > 0 && stamp - attemptedAt < MIN_RETRY_MS) return false;
+  element.dataset[RETRIED] = String(stamp);
 
   const statusId = statusIdOf(element);
   if (!statusId) return false;
 
   const now = deps.now();
+  for (const [key, old] of inflight) {
+    if (now - old.at >= MIN_REFETCH_MS) inflight.delete(key);
+  }
   let entry = inflight.get(statusId);
   if (!entry || now - entry.at >= MIN_REFETCH_MS) {
     entry = { at: now, promise: deps.fetchStatus(statusId).catch(() => null) };

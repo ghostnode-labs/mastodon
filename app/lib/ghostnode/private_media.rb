@@ -113,7 +113,8 @@ module Ghostnode
       return nil unless signature_ok?(id, kind, style, exp, viewer, sig, now: now)
 
       account = Account.local.find_by(id: viewer.to_i)
-      return nil unless account && gate_open?(account, cache: cache_gate) # fail closed (panic, 18+ off, website unreachable ...)
+      return nil unless account && !account.suspended? && account.user.present? && !account.user.disabled?
+      return nil unless gate_open?(account, cache: cache_gate) # fail closed (panic, 18+ off, website unreachable ...)
 
       media = MediaAttachment.find_by(id: id.to_i)
       return nil unless media&.ghostnode_private? && media.local? && marked_status?(media)
@@ -146,7 +147,8 @@ module Ghostnode
       return Ghostnode::Gate.adult?(account) unless cache
       return false if Ghostnode::Gate.adult_off?
 
-      key = "ghostnode:private_media:gate:#{account.id}"
+      # the key carries the gate's epochs: user.changed (ban, 18+ revoked) / state.changed make an earlier answer unreachable at once
+      key = "ghostnode:private_media:gate:#{Ghostnode::Gate.cache_epoch(Ghostnode::Gate.adult_sub_for(account))}:#{account.id}"
       cached = Rails.cache.read(key)
       return cached == 'y' unless cached.nil?
 

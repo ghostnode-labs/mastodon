@@ -65,6 +65,22 @@ describe('GhostNode private media refresh', () => {
     expect(img.getAttribute('src')).toBe(NEW);
   });
 
+  it('allows one more attempt when a refreshed address runs out later, but never the same address twice', async () => {
+    const img = setup(`<article data-id="60"><img src="${OLD}"></article>`);
+    const NEWER = 'https://social.example/gn/m/7/f/original/3000/43/EEEE';
+    let clock = 20_000_000;
+    let current: FreshStatus = status();
+    const fetchStatus = vi.fn(() => Promise.resolve(current));
+    const deps: RefreshDeps = { fetchStatus, storeStatus: vi.fn(), now: () => clock };
+    await expect(refreshOnError(img, deps)).resolves.toBe(true);
+    await expect(refreshOnError(img, deps)).resolves.toBe(false); // same moment, nothing newer
+    clock += 70_000;
+    current = { id: '60', media_attachments: [{ id: '7', url: NEWER }] };
+    await expect(refreshOnError(img, deps)).resolves.toBe(true);
+    expect(img.getAttribute('src')).toBe(NEWER);
+    expect(fetchStatus).toHaveBeenCalledTimes(2);
+  });
+
   it('refetches a status only once for several failing files', async () => {
     document.body.innerHTML = `<article data-id="57"><img id="a" src="${OLD}"><img id="b" src="${OLD.replace('/original/', '/small/')}"></article>`;
     const fetchStatus = vi.fn(() => Promise.resolve(status()));
