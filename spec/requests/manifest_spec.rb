@@ -16,7 +16,7 @@ RSpec.describe 'Manifest' do
       expect(response.parsed_body)
         .to include(
           id: '/home',
-          name: 'GhostSozial'
+          name: 'GhostSocials'
         )
 
       expect(response.parsed_body)

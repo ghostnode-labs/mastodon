@@ -106,7 +106,7 @@ export const LogoLockup: React.FC<{
       className={classNames(classes.lockupLink, className)}
       id={getNavigationSkipLinkId()}
     >
-      {/* GhostNode fork (R3): own GhostSozial symbol when no app icon is set; no "powered by Mastodon" (docs/branding.md) */}
+      {/* GhostNode fork (R3): own GhostSocials symbol when no app icon is set; no "powered by Mastodon" (docs/branding.md) */}
       {customAppIcon ? (
         <img src={customAppIcon} alt='' className={classes.lockupIcon} />
       ) : (

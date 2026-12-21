@@ -41,9 +41,9 @@ RSpec.describe 'GhostNode branding' do # rubocop:disable RSpec/DescribeClass
       expect(body).to_not include('alt="Mastodon"')
     end
 
-    it 'has the GhostSozial subject in the supported locales' do
+    it 'has the GhostSocials subject in the supported locales' do
       %i(de en fr ja).each do |locale|
-        expect(I18n.t('user_mailer.welcome.subject', locale: locale)).to include('GhostSozial')
+        expect(I18n.t('user_mailer.welcome.subject', locale: locale)).to include('GhostSocials')
       end
     end
   end

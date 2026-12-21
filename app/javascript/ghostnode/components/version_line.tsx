@@ -26,7 +26,7 @@ export const VersionLine: React.FC<{ className?: string }> = ({
   <span className={className} data-ghostnode-version="">
     <FormattedMessage
       id="ghostnode.footer.version"
-      defaultMessage="<first>GhostSozial v{ours}</first> – <second>based on Mastodon v{upstream}</second>"
+      defaultMessage="<first>GhostSocials v{ours}</first> – <second>based on Mastodon v{upstream}</second>"
       values={{
         ours: ghostnodeVersion ?? "",
         upstream: upstreamVersion(version),

@@ -2,7 +2,7 @@
 %html{ lang: I18n.locale, dir: locale_direction }
   %head
     %meta{ 'charset' => 'utf-8' }
-    %title GhostSozial
+    %title GhostSocials
     %meta{ name: 'x-apple-disable-message-reformatting' }
     %meta{ name: 'viewport', content: 'width=device-width, initial-scale=1' }
     %meta{ name: 'format-detection', content: 'telephone=no, date=no, address=no, email=no, url=no' }
@@ -51,7 +51,7 @@
                                 /[if mso]
                                   </v:textbox></v:rect>
                                 = link_to root_url, class: 'email-header-logo-a' do
-                                  = image_tag frontend_asset_url('images/mailer-new/common/logo-header.png'), alt: 'GhostSozial', width: 157, height: 40
+                                  = image_tag frontend_asset_url('images/mailer-new/common/logo-header.png'), alt: 'GhostSocials', width: 157, height: 40
 
                           -# Heading
                           = yield :heading
@@ -79,7 +79,7 @@
                     - else
                       %p.email-footer-p
                         = link_to root_url, class: 'email-footer-logo-a' do
-                          = image_tag frontend_asset_url('images/mailer-new/common/logo-footer.png'), alt: 'GhostSozial', width: 44, height: 44
+                          = image_tag frontend_asset_url('images/mailer-new/common/logo-footer.png'), alt: 'GhostSocials', width: 44, height: 44
                       %p.email-footer-p
                         = t 'about.hosted_on', domain: site_hostname
                       %p.email-footer-p

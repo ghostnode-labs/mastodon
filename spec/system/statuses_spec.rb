@@ -9,7 +9,7 @@ RSpec.describe 'Status page' do
     visit short_account_status_path(account_username: status.account.username, id: status.id)
 
     expect(page)
-      .to have_css('noscript', text: /GhostSozial/)
+      .to have_css('noscript', text: /GhostSocials/)
       .and have_css('body', class: 'app-body')
   end
 end
