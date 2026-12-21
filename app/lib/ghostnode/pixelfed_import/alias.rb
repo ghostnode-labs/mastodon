@@ -21,9 +21,10 @@ module Ghostnode
       module_function
 
       # Host of GhostPictures from the environment, or nil (nothing configured = no Pixelfed alias is ever accepted).
+      # A host of the 18+ instance is never accepted (R6a review): its actors must never be linked to a GhostSocials account in public.
       def host(env = ENV)
         value = env['GHOSTNODE_PIXELFED_HOST'].to_s.strip.downcase
-        value if HOST_RE.match?(value)
+        value if HOST_RE.match?(value) && !FORBIDDEN_HOST.match?(value)
       end
 
       def actor_url(name, env = ENV)

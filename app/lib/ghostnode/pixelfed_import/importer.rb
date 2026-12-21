@@ -17,6 +17,8 @@ module Ghostnode
       MAX_ERRORS = Ghostnode::ImportRun::MAX_ERRORS
       POST_TYPES = %w(text photo photo:album video video:album photo:video:album).freeze
       DM_TYPES = %w(text emoji link photo photos video videos media).freeze
+      # Pixelfed scopes that are imported. Everything else is skipped (fail closed): 'direct' comes with phase 5, 'archived' and 'draft' are
+      # visible only to the author in Pixelfed (GhostSocials has no "only me" visibility), unknown values are never guessed (R6a review).
       VISIBILITY = { 'public' => :public, 'unlisted' => :unlisted, 'private' => :private }.freeze
       ALBUM_VISIBILITY = { 'public' => :public, 'unlisted' => :unlisted }.freeze
       MAX_MEDIA_BYTES = MediaAttachment::VIDEO_LIMIT
@@ -39,6 +41,8 @@ module Ghostnode
         @errors = []
         @profiles = {} # Pixelfed profile id => Account (mapped, usable)
         @private_profiles = Set.new # Pixelfed profiles with is_private (all their posts are followers-only)
+        @unlisted_profiles = Set.new # Pixelfed profiles a Pixelfed admin set to "unlisted" (public posts stay unlisted)
+        @cw_profiles = Set.new # Pixelfed profiles a Pixelfed admin set to "cw" (all posts sensitive)
         @new_status_src = Set.new
       end
 
@@ -93,7 +97,7 @@ module Ghostnode
         identity = Identity.find_by(provider: Ghostnode::Gate::PROVIDER, uid: sub)
         account = identity&.user&.account
         return count(:profiles_pending) if account.nil? # no GhostSocials account yet: signs in later, then the next run picks it up
-        return count(:profiles_unavailable) if identity.user.disabled? || account.unavailable?
+        return count(:profiles_unavailable) unless usable?(identity.user, account)
 
         pid = row['profile_id']
         name = row['username'].to_s
@@ -104,10 +108,31 @@ module Ghostnode
         end
 
         note_name_conflict(account, name, pid)
+        lock_account(account) if truthy?(row['is_private']) # before anything is mapped: when locking fails, nothing of this person is imported
         write { Ghostnode::ImportMap.create!(source: SOURCE, kind: 'profile', src_id: pid, target_id: account.id, label: name, created_at: @clock.call) } unless existing
         @profiles[pid] = account
         @private_profiles << pid if truthy?(row['is_private'])
+        @unlisted_profiles << pid if truthy?(row['unlisted'])
+        @cw_profiles << pid if truthy?(row['cw'])
         count(:profiles_mapped)
+      rescue => e
+        failure('profile', row['profile_id'], e)
+      end
+
+      # Usable target: confirmed, approved, not disabled, not deleted/suspended, no memorial, not moved away. Anything else waits (fail closed).
+      def usable?(user, account)
+        user.confirmed? && user.approved? && !user.disabled? && !account.unavailable? && !account.memorial? && account.moved_to_account_id.nil?
+      end
+
+      # Lead decision (R6a review): a private Pixelfed profile makes the GhostSocials account locked (follow requests must be approved).
+      # Only ever locks - an account that is already locked stays locked, and nothing here ever unlocks an account.
+      def lock_account(account)
+        return if account.locked?
+        return count(:accounts_would_lock) if @dry
+
+        account.update!(locked: true)
+        count(:accounts_locked)
+        log('account_locked', account: account.id)
       end
 
       # The Mastodon name wins: a Pixelfed name that equals the name of ANOTHER local account changes nothing here (matching is by GhostID only).
@@ -148,7 +173,7 @@ module Ghostnode
         return count(:statuses_skipped_empty) if text.strip.empty? && media.empty?
 
         visibility = visibility_of(row['scope'])
-        return count(:statuses_skipped_visibility) if visibility.nil?
+        return count(:statuses_skipped_visibility) if visibility.nil? # archived, draft, unknown: never more visible than in Pixelfed
 
         if @dry
           media_files(media) # counts missing files
@@ -170,9 +195,9 @@ module Ghostnode
         nil
       end
 
-      # Pixelfed 'private' profile: every post is for followers only, whatever its own scope says. Unknown value: private (fail closed).
+      # nil = not imported (archived, draft, unknown).
       def visibility_of(scope)
-        VISIBILITY[scope.to_s] || :private
+        VISIBILITY[scope.to_s]
       end
 
       def import_post(account, pid, row, media, visibility, text)
@@ -186,7 +211,8 @@ module Ghostnode
           created = parse_time(row['created_at'])
           ApplicationRecord.transaction do
             status = Status.new(
-              account: account, text: text, spoiler_text: row['cw_summary'].to_s, sensitive: truthy?(row['is_nsfw']) || row['cw_summary'].present?,
+              account: account, text: clean(text), spoiler_text: clean(row['cw_summary']),
+              sensitive: truthy?(row['is_nsfw']) || row['cw_summary'].present? || @cw_profiles.include?(pid),
               visibility: effective_visibility(visibility, pid), language: language_of(row['language']), local: true, created_at: created, updated_at: @clock.call,
               media_attachments: attachments, ordered_media_attachment_ids: attachments.map(&:id)
             )
@@ -206,8 +232,12 @@ module Ghostnode
       end
 
       # A private Pixelfed profile never becomes visible to more people than before: public/unlisted posts of it become followers-only.
+      # A profile that a Pixelfed admin set to "unlisted" keeps its public posts out of public timelines: public becomes unlisted.
       def effective_visibility(visibility, pid)
-        @private_profiles.include?(pid) ? :private : visibility
+        return :private if @private_profiles.include?(pid)
+        return :unlisted if visibility == :public && @unlisted_profiles.include?(pid)
+
+        visibility
       end
 
       # ---------------------------------------------------------------- 3 albums
@@ -216,14 +246,14 @@ module Ghostnode
         @profiles.each do |pid, account|
           @source.collections(pid).each do |collection|
             count(:collections_seen)
-            album(account, collection)
+            album(account, pid, collection)
           rescue => e
             failure('collection', collection['id'], e)
           end
         end
       end
 
-      def album(account, collection)
+      def album(account, pid, collection)
         entry = map_entry('collection', collection['id'])
         items = @source.collection_items(collection['id']).select { |i| i['object_type'].to_s == 'post' }
         return count(:albums_would_import) if @dry && entry.nil?
@@ -233,8 +263,9 @@ module Ghostnode
           return count(:albums_skipped_limit) if GhostAlbum.where(account_id: account.id).count >= GhostAlbum::MAX_PER_ACCOUNT
 
           album = GhostAlbum.create!(
-            account: account, title: collection['title'].to_s.presence || 'Album', description: collection['description'].to_s,
-            visibility: ALBUM_VISIBILITY[collection['visibility'].to_s] || :private, position: GhostAlbum.where(account_id: account.id).count,
+            account: account, title: clean(collection['title']).strip.first(GhostAlbum::TITLE_MAX).presence || 'Album',
+            description: clean(collection['description']).first(GhostAlbum::DESCRIPTION_MAX),
+            visibility: album_visibility(collection, pid), position: GhostAlbum.where(account_id: account.id).count,
             created_at: parse_time(collection['created_at']), updated_at: @clock.call
           )
           Ghostnode::ImportMap.create!(source: SOURCE, kind: 'collection', src_id: collection['id'], target_id: album.id, created_at: @clock.call)
@@ -245,6 +276,13 @@ module Ghostnode
           wanted = items.select { |i| @new_status_src.include?(i['object_id']) } # existing album: only posts that arrived in this run, nothing removed or re-added
         end
         add_album_items(album, wanted)
+      end
+
+      # Album of a private Pixelfed profile: private (title and description only for followers), whatever the collection said.
+      def album_visibility(collection, pid)
+        return :private if @private_profiles.include?(pid)
+
+        ALBUM_VISIBILITY[collection['visibility'].to_s] || :private
       end
 
       def add_album_items(album, wanted)
@@ -311,9 +349,11 @@ module Ghostnode
         end
 
         accounts = ids.index_with { |id| @profiles[id] }
+        first, second = accounts.values
+        return count(:dm_conversations_skipped_blocked) if first.blocking?(second) || second.blocking?(first)
+
         conversation_id = dm_conversation_id(conversation)
         after = 0
-        touched = false
         loop do
           messages = @source.dm_messages(conversation['id'], after, BATCH)
           break if messages.empty?
@@ -321,9 +361,8 @@ module Ghostnode
           after = messages.last['id']
           media = @source.dm_media_of(messages.pluck('id')).group_by { |m| m['message_id'] }
           done = mapped_ids('message', messages.pluck('id'))
-          messages.each { |message| touched |= dm_message(accounts, conversation_id, message, media[message['id']] || [], done) }
+          messages.each { |message| dm_message(accounts, conversation_id, message, media[message['id']] || [], done) }
         end
-        reset_unread(accounts.values, conversation_id) if touched && !@dry
       rescue => e
         failure('dm_conversation', conversation['id'], e)
       end
@@ -334,9 +373,11 @@ module Ghostnode
         entry = map_entry('dm_conversation', conversation['id'])
         return entry.target_id if entry
 
-        created = Conversation.create!
-        Ghostnode::ImportMap.create!(source: SOURCE, kind: 'dm_conversation', src_id: conversation['id'], target_id: created.id, created_at: @clock.call)
-        created.id
+        ApplicationRecord.transaction do
+          created = Conversation.create!
+          Ghostnode::ImportMap.create!(source: SOURCE, kind: 'dm_conversation', src_id: conversation['id'], target_id: created.id, created_at: @clock.call)
+          created.id
+        end
       end
 
       # true when a message was created
@@ -375,7 +416,7 @@ module Ghostnode
           attachments = files.map { |file| build_media(sender, file) }
           ApplicationRecord.transaction do
             status = Status.new(
-              account: sender, text: body, sensitive: truthy?(message['is_sensitive']), visibility: :direct, local: true, conversation_id: conversation_id,
+              account: sender, text: clean(body), sensitive: truthy?(message['is_sensitive']), visibility: :direct, local: true, conversation_id: conversation_id,
               created_at: parse_time(message['created_at']), updated_at: @clock.call,
               media_attachments: attachments, ordered_media_attachment_ids: attachments.map(&:id)
             )
@@ -385,6 +426,7 @@ module Ghostnode
             Ghostnode::ImportMap.create!(source: SOURCE, kind: 'message', src_id: message['id'], target_id: status.id, created_at: @clock.call)
             files.pluck(:row).zip(attachments).each { |m, a| Ghostnode::ImportMap.create!(source: SOURCE, kind: 'media', src_id: m['id'], target_id: a.id, created_at: @clock.call) }
             [sender, recipient].each { |account| AccountConversation.add_status(account, status) }
+            reset_unread([sender, recipient], conversation_id) # in the same transaction: a stop in between never leaves old messages "unread"
           end
         rescue
           attachments.each { |a| destroy_quietly(a) }
@@ -396,7 +438,7 @@ module Ghostnode
         true
       end
 
-      # Old messages are not "new": the conversation list must not show them as unread.
+      # Old messages are not "new": the conversation list must not show them as unread (the imported conversation has its own Conversation row).
       def reset_unread(accounts, conversation_id)
         AccountConversation.where(account_id: accounts.map(&:id), conversation_id: conversation_id).update_all(unread: false)
       end
@@ -423,8 +465,10 @@ module Ghostnode
         return nil if relative.empty? || relative.include?("\0") || relative.start_with?('/')
 
         root = File.realpath(@media_root)
+        return nil if Ghostnode::PixelfedImport::FORBIDDEN_PATH.match?(root)
+
         full = File.realpath(File.join(root, relative))
-        return nil unless full.start_with?("#{root}#{File::SEPARATOR}") && File.file?(full) && File.size(full).positive? && File.size(full) <= MAX_MEDIA_BYTES
+        return nil unless full.start_with?("#{root}#{File::SEPARATOR}") && regular_size_ok?(File.lstat(full))
         return nil if Ghostnode::PixelfedImport::FORBIDDEN_PATH.match?(full)
 
         full
@@ -432,10 +476,19 @@ module Ghostnode
         nil
       end
 
+      def regular_size_ok?(stat)
+        stat.file? && stat.size.positive? && stat.size <= MAX_MEDIA_BYTES
+      end
+
       # Goes through the normal upload model (Paperclip: content check, metadata removal, thumbnails), never a raw copy.
+      # Opened without following a symlink and checked again on the open file (a file swapped after resolve_media is refused).
       def build_media(account, file)
-        alt = file[:row]['caption'].to_s.delete("\0").strip.first(MediaAttachment::MAX_DESCRIPTION_LENGTH)
-        File.open(file[:path], 'rb') { |io| MediaAttachment.create!(account: account, file: io, description: alt.presence) }
+        alt = clean(file[:row]['caption']).strip.first(MediaAttachment::MAX_DESCRIPTION_LENGTH)
+        File.open(file[:path], File::RDONLY | File::NOFOLLOW | File::NONBLOCK | File::BINARY) do |io|
+          raise Error, 'media file changed' unless regular_size_ok?(io.stat)
+
+          MediaAttachment.create!(account: account, file: io, description: alt.presence)
+        end
       end
 
       def destroy_quietly(attachment)
@@ -447,9 +500,17 @@ module Ghostnode
       # ---------------------------------------------------------------- helpers
 
       # No webhook for 1000 old posts, no "posts today" statistics: the callbacks of the model are replaced for this one object.
+      # FASP (Fediverse auxiliary service providers) would announce public posts to outside services: never for archive posts (R6a review).
       def silence_hooks(status)
         status.define_singleton_method(:trigger_create_webhooks) { nil }
         status.define_singleton_method(:update_statistics) { nil }
+        status.define_singleton_method(:announce_new_content_to_subscribed_fasp) { nil }
+        status.define_singleton_method(:announce_trends_to_subscribed_fasp) { nil }
+      end
+
+      # PostgreSQL text cannot hold NUL; nothing else is changed.
+      def clean(value)
+        value.to_s.delete("\0")
       end
 
       def each_page(fetch, key, &block)

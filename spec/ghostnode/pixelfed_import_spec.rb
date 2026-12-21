@@ -86,7 +86,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       expect(archive_status(s_private).visibility).to eq 'private'
       nsfw = archive_status(s_nsfw)
       expect(nsfw).to have_attributes(sensitive: true, spoiler_text: 'Achtung')
-      expect(archive_status(s_odd).visibility).to eq 'private' # unknown value: fail closed
+      expect(Ghostnode::ImportMap.where(kind: 'status', src_id: s_odd)).to be_empty # unknown value: never guessed, not imported (fail closed)
     end
 
     it 'never marks anything 18+ (sensitive stays sensitive)' do
@@ -105,7 +105,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       expect(Notification.count).to eq 0
       expect(Mention.count).to eq 0
       expect(redis.keys('feed:*')).to be_empty
-      expect(Status.where(account: alice).count).to eq 5
+      expect(Status.where(account: alice).count).to eq 4
     end
 
     it 'stores the pictures through the upload pipeline: no GPS, camera data or comment is left' do
@@ -135,7 +135,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       data.add_status(px_alice[:profile], type: 'story')
       data.add_status(px_alice[:profile], caption: '', type: 'text')
       counts = run_import.counts
-      expect(counts).to include(statuses_imported: 5, statuses_skipped_boost: 1, statuses_skipped_reply: 1, statuses_skipped_direct: 1, statuses_skipped_type: 1, statuses_skipped_empty: 1)
+      expect(counts).to include(statuses_imported: 4, statuses_skipped_visibility: 1, statuses_skipped_boost: 1, statuses_skipped_reply: 1, statuses_skipped_direct: 1, statuses_skipped_type: 1, statuses_skipped_empty: 1)
     end
 
     it 'is idempotent: a second run creates nothing new' do
@@ -143,7 +143,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       snapshot = [Status.count, MediaAttachment.count, Ghostnode::ImportMap.count]
       second = run_import
       expect([Status.count, MediaAttachment.count, Ghostnode::ImportMap.count]).to eq snapshot
-      expect(second.counts).to include(statuses_done: 5)
+      expect(second.counts).to include(statuses_done: 4)
       expect(second.counts).to_not have_key(:statuses_imported)
     end
 
@@ -158,10 +158,10 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       first = run_import
       expect(first.counts[:failures]).to eq 1
       expect(first.errors.first).to include('kind' => 'status')
-      expect(Status.where(account: alice).count).to be < 5
+      expect(Status.where(account: alice).count).to be < 4
       allow(MediaAttachment).to receive(:create!).and_call_original
-      expect { run_import }.to change { Status.where(account: alice).count }.to(5)
-      expect(Ghostnode::ImportMap.where(kind: 'status').count).to eq 5
+      expect { run_import }.to change { Status.where(account: alice).count }.to(4)
+      expect(Ghostnode::ImportMap.where(kind: 'status').count).to eq 4
       expect(MediaAttachment.where(account: alice).count).to eq 3 # nothing left over from the failed attempt
       expect { run_import }.to_not(change { [Status.count, MediaAttachment.count] })
     end
@@ -169,7 +169,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
     it 'keeps a post for the next run when a picture is missing, unless told otherwise' do
       File.delete(File.join(root, 'public/m/_v2/1/b/2.jpg'))
       first = run_import
-      expect(first.counts).to include(media_missing: 1, statuses_imported: 4)
+      expect(first.counts).to include(media_missing: 1, statuses_imported: 3)
       expect(Ghostnode::ImportMap.where(kind: 'status', src_id: s_album)).to be_empty
       data.write_picture('public/m/_v2/1/b/2.jpg', :jpeg)
       run_import
@@ -191,7 +191,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       end
       counts = run_import.counts
       expect(counts[:media_missing]).to eq 4
-      expect(counts[:statuses_imported]).to eq 5
+      expect(counts[:statuses_imported]).to eq 4
       expect(Status.where(account: alice).where('text LIKE ?', 'bad %')).to be_empty
     ensure
       FileUtils.rm_rf(outside)
@@ -230,7 +230,7 @@ RSpec.describe Ghostnode::PixelfedImport::Importer, :attachment_processing, :gho
       data.add_status(px_alice[:profile], caption: 'x' * 20_000, type: 'text') # longer than the post limit
       counts = run_import.counts
       expect(counts[:failures]).to eq 1
-      expect(Status.where(account: alice).count).to eq 5
+      expect(Status.where(account: alice).count).to eq 4
     end
   end
 

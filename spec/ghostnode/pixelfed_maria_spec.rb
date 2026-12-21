@@ -94,6 +94,7 @@ RSpec.describe Ghostnode::PixelfedImport::MariadbSource, :attachment_processing,
 
   it 'never puts the password into the argument list' do
     args = source.send(:client_args)
+    expect(args.first).to eq '--no-defaults' # no option file can change the account or add an init command
     expect(args.join(' ')).to_not include(PixelfedFixture::Maria::PASSWORD)
     expect(source.send(:client_env)).to eq('MYSQL_PWD' => PixelfedFixture::Maria::PASSWORD)
   end
@@ -109,7 +110,8 @@ RSpec.describe Ghostnode::PixelfedImport::MariadbSource, :attachment_processing,
     expect { Ghostnode::PixelfedImport::Runner.import(mode: :dry_run, env: env, out: out) }.to_not(change { [Status.count, Ghostnode::ImportMap.count] })
     expect(out.string).to include('DRY RUN')
     result = Ghostnode::PixelfedImport::Runner.import(mode: :run, env: env, out: StringIO.new)
-    expect(result.counts).to include(statuses_imported: 2, dm_messages_imported: 1, follows_imported: 1, albums_imported: 1, media_imported: 1)
+    expect(result.counts).to include(statuses_imported: 2, dm_messages_imported: 1, follows_imported: 1, albums_imported: 1, media_imported: 1, accounts_locked: 1)
+    expect(bob_user.account.reload.locked).to be true # private Pixelfed profile (read through the real client)
     first = Status.find(Ghostnode::ImportMap.find_by!(kind: 'status', src_id: @s1).target_id)
     expect(first.text).to eq "Zeile eins\nZeile \"zwei\" 'drei' \\ \u00e4\u00f6\u00fc \u{1F43E}"
     expect(first.media_attachments.first.description).to eq 'Alt "Text" \\ ä'

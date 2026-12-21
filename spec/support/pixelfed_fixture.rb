@@ -15,7 +15,7 @@ module PixelfedFixture
 
   DDL = <<~SQL
     CREATE TABLE users (id BIGINT PRIMARY KEY, deleted_at DATETIME NULL);
-    CREATE TABLE profiles (id BIGINT PRIMARY KEY, user_id BIGINT NULL, domain VARCHAR(255) NULL, username VARCHAR(255) NULL, deleted_at DATETIME NULL, status VARCHAR(32) NULL, is_private TINYINT(1) NOT NULL DEFAULT 0);
+    CREATE TABLE profiles (id BIGINT PRIMARY KEY, user_id BIGINT NULL, domain VARCHAR(255) NULL, username VARCHAR(255) NULL, deleted_at DATETIME NULL, status VARCHAR(32) NULL, is_private TINYINT(1) NOT NULL DEFAULT 0, unlisted TINYINT(1) NOT NULL DEFAULT 0, cw TINYINT(1) NOT NULL DEFAULT 0);
     CREATE TABLE user_oidc_mappings (id BIGINT PRIMARY KEY, user_id BIGINT NOT NULL, oidc_id VARCHAR(255) NOT NULL);
     CREATE TABLE statuses (id BIGINT PRIMARY KEY, profile_id BIGINT NULL, caption TEXT NULL, cw_summary TEXT NULL, is_nsfw TINYINT(1) NOT NULL DEFAULT 0, scope VARCHAR(32) NOT NULL DEFAULT 'public', type VARCHAR(32) NULL, in_reply_to_id BIGINT NULL, reblog_of_id BIGINT NULL, `local` TINYINT(1) NOT NULL DEFAULT 1, language VARCHAR(8) NULL, created_at DATETIME NULL, deleted_at DATETIME NULL);
     CREATE TABLE media (id BIGINT PRIMARY KEY, status_id BIGINT NULL, profile_id BIGINT NULL, media_path VARCHAR(512) NOT NULL, caption VARCHAR(1500) NULL, mime VARCHAR(64) NULL, `order` TINYINT NOT NULL DEFAULT 1, remote_media TINYINT(1) NOT NULL DEFAULT 0, deleted_at DATETIME NULL);
@@ -40,18 +40,19 @@ module PixelfedFixture
     def id(table) = (@next[table] += 1)
 
     # A person on GhostPictures with a GhostID (sub). Returns {user:, profile:}.
-    def add_user(sub:, username:, private: false, deleted: false, status: nil)
+    def add_user(sub:, username:, private: false, deleted: false, status: nil, unlisted: false, cw: false)
       user = id(:users)
       profile = id(:profiles)
       @rows['users'] << { 'id' => user, 'deleted_at' => deleted ? '2026-01-01 00:00:00' : nil }
-      @rows['profiles'] << { 'id' => profile, 'user_id' => user, 'domain' => nil, 'username' => username, 'deleted_at' => nil, 'status' => status, 'is_private' => private ? 1 : 0 }
+      @rows['profiles'] << { 'id' => profile, 'user_id' => user, 'domain' => nil, 'username' => username, 'deleted_at' => nil, 'status' => status, 'is_private' => private ? 1 : 0,
+                            'unlisted' => unlisted ? 1 : 0, 'cw' => cw ? 1 : 0 }
       @rows['user_oidc_mappings'] << { 'id' => id(:user_oidc_mappings), 'user_id' => user, 'oidc_id' => sub.to_s } if sub
       { user: user, profile: profile }
     end
 
     def add_remote_profile(username:, domain:)
       profile = id(:profiles)
-      @rows['profiles'] << { 'id' => profile, 'user_id' => nil, 'domain' => domain, 'username' => username, 'deleted_at' => nil, 'status' => nil, 'is_private' => 0 }
+      @rows['profiles'] << { 'id' => profile, 'user_id' => nil, 'domain' => domain, 'username' => username, 'deleted_at' => nil, 'status' => nil, 'is_private' => 0, 'unlisted' => 0, 'cw' => 0 }
       profile
     end
 
@@ -144,7 +145,8 @@ module PixelfedFixture
         next unless user && profile
 
         { 'map_id' => m['id'], 'oidc_id' => m['oidc_id'], 'user_id' => user['id'], 'profile_id' => profile['id'], 'username' => profile['username'],
-          'user_deleted' => user['deleted_at'] ? 1 : 0, 'profile_deleted' => profile['deleted_at'] ? 1 : 0, 'profile_status' => profile['status'], 'is_private' => profile['is_private'] }
+          'user_deleted' => user['deleted_at'] ? 1 : 0, 'profile_deleted' => profile['deleted_at'] ? 1 : 0, 'profile_status' => profile['status'], 'is_private' => profile['is_private'],
+          'unlisted' => profile['unlisted'], 'cw' => profile['cw'] }
       end
     end
 

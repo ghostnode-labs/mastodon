@@ -53,7 +53,8 @@ module Ghostnode
       def logins(after_id, limit)
         rows(<<~SQL)
           SELECT JSON_OBJECT('map_id', m.id, 'oidc_id', m.oidc_id, 'user_id', u.id, 'profile_id', p.id, 'username', p.username,
-                             'user_deleted', IF(u.deleted_at IS NULL, 0, 1), 'profile_deleted', IF(p.deleted_at IS NULL, 0, 1), 'profile_status', p.status, 'is_private', p.is_private)
+                             'user_deleted', IF(u.deleted_at IS NULL, 0, 1), 'profile_deleted', IF(p.deleted_at IS NULL, 0, 1), 'profile_status', p.status, 'is_private', p.is_private,
+                             'unlisted', p.unlisted, 'cw', p.cw)
           FROM user_oidc_mappings m
           JOIN users u ON u.id = m.user_id
           JOIN profiles p ON p.user_id = u.id AND p.domain IS NULL
@@ -190,7 +191,8 @@ module Ghostnode
       end
 
       def client_args
-        args = %w(--batch --raw --skip-column-names --default-character-set=utf8mb4 --connect-timeout=10)
+        # --no-defaults first: no option file (~/.my.cnf, /etc/mysql) can change the account, add an init command or switch the database
+        args = %w(--no-defaults --batch --raw --skip-column-names --default-character-set=utf8mb4 --connect-timeout=10)
         args << "--user=#{@config.db_user}"
         if @config.db_host
           args << "--host=#{@config.db_host}" << "--port=#{@config.db_port || 3306}" << '--protocol=tcp'

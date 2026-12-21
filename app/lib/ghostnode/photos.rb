@@ -14,6 +14,9 @@
 module Ghostnode
   module Photos
     HARD_MAX_MEDIA = 10
+    # Lead decision (R6a): archive posts of an import (ghost_import_map, kind status) never appear in Discover - profile and albums show them.
+    # Anti-join on the index (source, kind, target_id), no id list.
+    NOT_IMPORTED_SQL = "NOT EXISTS (SELECT 1 FROM ghost_import_map gim WHERE gim.target_id = statuses.id AND gim.kind = 'status' AND gim.source = 'pixelfed')"
     DEFAULT_MAX_MEDIA = 10
 
     class << self
@@ -34,14 +37,14 @@ module Ghostnode
         adult_column? && status.adult_mark != false
       end
 
-      # Posts for public grids (Discover) as a scope. Never: sensitive, content warning, 18+ mark, private/unlisted/direct.
+      # Posts for public grids (Discover) as a scope. Never: sensitive, content warning, 18+ mark, private/unlisted/direct, imported archive posts.
       def discover_scope
         scope = Status.public_visibility
           .where(sensitive: false, spoiler_text: '')
           .where(reblog_of_id: nil)
           .where(id: media_status_ids)
         scope = scope.where(adult_mark: false) if adult_column? # fail closed: NULL (unknown) stays out
-        scope
+        scope.where(NOT_IMPORTED_SQL)
       end
 
       # Is this post allowed in the public ActivityPub collection of an album?

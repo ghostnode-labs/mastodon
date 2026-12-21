@@ -14,7 +14,7 @@ module Ghostnode
       REQUIRED = {
         'user_oidc_mappings' => %w(id user_id oidc_id),
         'users' => %w(id deleted_at),
-        'profiles' => %w(id user_id domain username deleted_at status is_private),
+        'profiles' => %w(id user_id domain username deleted_at status is_private unlisted cw),
         'statuses' => %w(id profile_id caption cw_summary is_nsfw scope type in_reply_to_id reblog_of_id local language created_at deleted_at),
         'media' => %w(id status_id profile_id media_path caption mime order remote_media deleted_at),
         'collections' => %w(id profile_id title description visibility created_at),
@@ -32,7 +32,8 @@ module Ghostnode
       # Raises SourceError unless the account cannot write (SELECT only) and all REQUIRED tables/columns exist.
       def check! = raise(NotImplementedError)
 
-      # Logins of local profiles: [{map_id, oidc_id, user_id, profile_id, username, user_deleted, profile_deleted, profile_status, is_private}]
+      # Logins of local profiles: [{map_id, oidc_id, user_id, profile_id, username, user_deleted, profile_deleted, profile_status, is_private,
+      #   unlisted, cw}] - unlisted/cw are the moderation flags of Pixelfed admins (posts kept out of public timelines / always sensitive)
       def logins(after_id, limit) = raise(NotImplementedError)
 
       # Own statuses of one local profile, oldest id first: [{id, caption, cw_summary, is_nsfw, scope, type, in_reply_to_id, reblog_of_id, language, created_at, deleted_at}]
