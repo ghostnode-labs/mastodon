@@ -501,6 +501,16 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       expect(log).to include('/api/v1/instance')
     end
 
+    it 'stays silent and still answers when Rails.logger is a plain Logger without #silence (as after tootctl swapped it)' do
+      io = StringIO.new
+      logger = Logger.new(io)
+      allow(Rails).to receive(:logger).and_return(logger)
+      get signed_path
+      expect(response.status).to be_in([200, 404])
+      expect(io.string).to_not include('/gn/m/')
+      expect(logger.level).to eq(Logger::DEBUG)
+    end
+
     it 'puts the action on the lograge ignore list (lograge is loaded in production only, so the initializer is checked)' do
       source = Rails.root.join('config/initializers/ghostnode_private_media_log.rb').read
       expect(source).to include("config.lograge.ignore_actions").and include("'Ghostnode::PrivateMediaController#show'")
