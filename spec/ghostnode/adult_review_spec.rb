@@ -176,6 +176,14 @@ RSpec.describe 'Ghostnode marked posts: review', :ghostnode, type: :request do
     end
   end
 
+  describe 'search index' do
+    it 'keeps searchable_by public (the index importer calls it) and empty for marked posts' do
+      expect(Status.public_method_defined?(:searchable_by)).to be true
+      expect(marked_post.searchable_by).to eq []
+      expect(open_post.searchable_by).to include(author.account_id)
+    end
+  end
+
   describe 'notifications pushed to the streaming API' do
     it 'renders a report as the recipient sees it (own category only behind the gate)' do
       stub_viewer_site(adult_subs: ['42'])

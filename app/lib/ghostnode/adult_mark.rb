@@ -65,6 +65,12 @@ module Ghostnode
       end
     end
 
+    # never in the search index (the index would answer people without the gate). PUBLIC like the upstream method
+    # (Status::SearchConcern#searchable_by): the index importer and Chewy's delete_if call it from outside.
+    def searchable_by
+      adult_mark? ? [] : super
+    end
+
     private
 
     # a copy that is marked is not counted, not announced to webhooks and does not count as activity
@@ -103,11 +109,6 @@ module Ghostnode
 
     def announce_trends_to_subscribed_fasp
       super unless adult_mark?
-    end
-
-    # never in the search index (the index would answer people without the gate)
-    def searchable_by
-      adult_mark? ? [] : super
     end
 
     # the mark of the copy follows the original (boost, quote), a reply to a marked post is marked; marked = at least sensitive
