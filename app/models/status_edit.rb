@@ -29,6 +29,7 @@ class StatusEdit < ApplicationRecord
              :not_processed?, :needs_redownload?, :local?,
              :file, :thumbnail, :thumbnail_remote_url,
              :shortcode, :video?, :audio?, :discarded?, :on_hold?, to: :media_attachment
+    delegate :ghostnode_private?, to: :media_attachment # GHOSTNODE (R5c): the serializer asks where the files lie (edit history)
   end
 
   rate_limit by: :account, family: :statuses

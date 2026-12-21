@@ -33,6 +33,8 @@ class MediaProxyController < ApplicationController
 
   def set_media_attachment
     @media_attachment = MediaAttachment.attached.find(params[:id])
+    raise ActiveRecord::RecordNotFound if @media_attachment.ghostnode_private? # GHOSTNODE (R5c): media of marked posts only through the gate address (the moderator path for held media would send the file)
+
     authorize @media_attachment, :download?
   end
 

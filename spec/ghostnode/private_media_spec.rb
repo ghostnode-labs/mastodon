@@ -160,6 +160,18 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       expect(response.body).to_not include(private_root)
     end
 
+    it 'renders the edit history with the signed address (review R5c)' do
+      status = post_marked
+      put "/api/v1/statuses/#{status.id}", headers: author_headers, params: { status: 'edited', media_ids: [media.id.to_s], gn_flag_k: true }
+      expect(response).to have_http_status(200)
+      get "/api/v1/statuses/#{status.id}/history", headers: viewer_headers
+      expect(response).to have_http_status(200)
+      urls = response.parsed_body.flat_map { |edit| edit['media_attachments'].pluck('url') }
+      expect(urls).to_not be_empty
+      expect(urls).to all(include('/gn/m/'))
+      expect(response.body).to_not include('/system/')
+    end
+
     it 'gives people without the gate nothing: the post does not exist for them' do
       status = post_marked
       stub_gate(adult_subs: [])
@@ -240,6 +252,29 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       other = Fabricate(:media_attachment, account: author.account)
       get signed_path(other)
       expect(response).to have_http_status(404)
+    end
+
+    it 'does not send the file through the media proxy, not even to a moderator for held media (review R5c)' do
+      author.account.suspend!
+      stub_site do |act, body|
+        case act
+        when 'gate.check' then { 'ok' => body['area'] != 'adult', 'reason' => '', 'ttl' => 0 }
+        when 'state.get' then { 'ok' => true, 'maintenance' => false, 'panic' => false, 'adult_off' => false, 'version' => 1 }
+        when 'user.get' then { 'ok' => true, 'found' => true, 'active' => true, 'banned' => false, 'deleted' => false, 'username' => 'm', 'roles' => [], 'perms' => %w(social.access social.moderate), 'twofa_ok' => true }
+        when 'perm.check' then { 'ok' => body['perm'] == 'social.moderate' }
+        else { 'ok' => true, 'id' => 1 }
+        end
+      end
+      Ghostnode::Gate.invalidate_all
+      moderator = ghostnode_user(sub: '44')
+      key = Ghostnode::Roles.key_for({ 'found' => true, 'active' => true, 'twofa_ok' => true, 'level' => '', 'perms' => ['social.moderate'] })
+      give_role(moderator, Ghostnode::Roles.role_for(key))
+      allow(Ghostnode::Gate).to receive(:login_method_for).and_return('oidc')
+      sign_in moderator
+      expect(moderator.reload.role.can?(:manage_reports)).to be true
+      get "/media_proxy/#{media.id}/original"
+      expect(response).to have_http_status(404)
+      expect(response.headers['Content-Type'].to_s).to_not start_with('image/')
     end
 
     it 'does not serve the private file from the public storage path' do
