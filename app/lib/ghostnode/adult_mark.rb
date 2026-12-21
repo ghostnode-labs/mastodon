@@ -26,6 +26,7 @@ module Ghostnode
 
       before_validation :ghostnode_apply_mark
       validate :ghostnode_mark_needs_gate, if: -> { local? && adult_mark_changed?(to: true) && !@ghostnode_inherited }
+      after_save :ghostnode_sync_private_media, if: -> { local? && (adult_mark? || saved_change_to_adult_mark?) } # R5c: files of the attachments move to / from the private storage
       after_commit :ghostnode_after_mark_change, on: :update, if: -> { saved_change_to_adult_mark? }
     end
 
@@ -63,6 +64,11 @@ module Ghostnode
       def json(status, serializer)
         serialize_payload(status, serializer, signer: status.account, always_sign: true).to_json
       end
+    end
+
+    # a marked post shows no link preview (none is fetched, an existing one is not shown and is removed when the post is marked)
+    def preview_card
+      adult_mark? ? nil : super
     end
 
     # never in the search index (the index would answer people without the gate). PUBLIC like the upstream method
@@ -111,6 +117,11 @@ module Ghostnode
       super unless adult_mark?
     end
 
+    # R5c: inside the transaction of the save, so that a failing move rolls the mark back (422)
+    def ghostnode_sync_private_media
+      Ghostnode::PrivateMedia.sync_status(self)
+    end
+
     # the mark of the copy follows the original (boost, quote), a reply to a marked post is marked; marked = at least sensitive
     def ghostnode_apply_mark
       source = [reblog, quote&.quoted_status, thread].compact.find(&:adult_mark)
@@ -139,6 +150,8 @@ module Ghostnode
           account&.decrement_count!(:statuses_count) unless direct_visibility?
           thread&.decrement_count!(:replies_count) if in_reply_to_id.present? && distributable?
           Ghostnode::AdultMark.retract(self)
+          Ghostnode::AdultReports.status_marked(self)
+          PreviewCardsStatus.where(status_id: id).delete_all
           ghostnode_retract_from_fasp
           reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }
         else

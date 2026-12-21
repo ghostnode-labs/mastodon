@@ -5,6 +5,8 @@ class FetchLinkCardService < BaseService
   include Lockable
 
   def call(status, original_url = nil)
+    return if status.adult_mark? # GHOSTNODE (R5c): no link preview is fetched for a marked post
+
     @status       = status
     @original_url = original_url || parse_urls
 

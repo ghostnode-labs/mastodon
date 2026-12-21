@@ -8,6 +8,9 @@ de:
       report_reason: "Nicht als 18+ markiert"
       report_reason_description: "Dem Beitrag fehlt die 18+-Markierung"
       switch: "🔞 18+-Inhalt"
+    neutral_notice:
+      report_elsewhere: "Dieser Bericht wird auf der Webseite bearbeitet."
+      subject: "Es gibt eine neue Benachrichtigung"
     roles:
       managed_hint: Rechte kommen aus der GhostNode-Zentrale.
     server_stages:
@@ -25,4 +28,4 @@ de:
   user_mailer:
     warning:
       categories:
-        ghostnode_unmarked_sensitive: Sonstiges
+        gn_cat_x: Sonstiges

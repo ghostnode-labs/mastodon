@@ -16,6 +16,8 @@ class REST::MediaAttachmentSerializer < ActiveModel::Serializer
   def url
     if object.not_processed?
       nil
+    elsif object.ghostnode_private? # GHOSTNODE (R5c): media of marked posts: short-lived signed address through the gate
+      ghostnode_private_url('f', :original)
     elsif object.needs_redownload? || object.on_hold?
       media_proxy_url(object.id, :original)
     else
@@ -28,7 +30,13 @@ class REST::MediaAttachmentSerializer < ActiveModel::Serializer
   end
 
   def preview_url
-    if object.needs_redownload? || object.on_hold?
+    if object.ghostnode_private? # GHOSTNODE (R5c)
+      if object.thumbnail.present?
+        ghostnode_private_url('t', :original)
+      elsif object.file.styles.key?(:small)
+        ghostnode_private_url('f', :small)
+      end
+    elsif object.needs_redownload? || object.on_hold?
       media_proxy_url(object.id, :small)
     elsif object.thumbnail.present?
       full_asset_url(object.thumbnail.url(:original))
@@ -47,5 +55,15 @@ class REST::MediaAttachmentSerializer < ActiveModel::Serializer
 
   def meta
     object.file.meta
+  end
+
+  private
+
+  # GHOSTNODE (R5c): nil without a viewer behind the gate (fail closed)
+  def ghostnode_private_url(kind, style)
+    viewer = Ghostnode::AdultView.viewer_account
+    return nil if viewer.nil?
+
+    URI.join(root_url, Ghostnode::PrivateMedia.path(object, kind, style, viewer)).to_s
   end
 end

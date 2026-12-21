@@ -59,7 +59,7 @@ export const COMPOSE_MOUNT   = 'COMPOSE_MOUNT';
 export const COMPOSE_UNMOUNT = 'COMPOSE_UNMOUNT';
 
 export const COMPOSE_SENSITIVITY_CHANGE  = 'COMPOSE_SENSITIVITY_CHANGE';
-export const COMPOSE_ADULT_MARK_CHANGE  = 'COMPOSE_ADULT_MARK_CHANGE'; // GHOSTNODE (R5b)
+export const COMPOSE_GN_FLAG_CHANGE  = 'COMPOSE_GN_FLAG_CHANGE'; // GHOSTNODE (R5b)
 export const COMPOSE_SPOILERNESS_CHANGE  = 'COMPOSE_SPOILERNESS_CHANGE';
 export const COMPOSE_SPOILER_TEXT_CHANGE = 'COMPOSE_SPOILER_TEXT_CHANGE';
 export const COMPOSE_COMPOSING_CHANGE    = 'COMPOSE_COMPOSING_CHANGE';
@@ -222,9 +222,9 @@ export function submitCompose(successCallback) {
     const visibility = getState().getIn(['compose', 'privacy']);
 
     // GHOSTNODE (R5b): the 18+ mark is only sent by people behind the gate (the key exists in the meta only then); a mark means sensitive
-    const adultAvailable = !!getState().getIn(['meta', 'ghostnode_adult']);
-    const adultMark = adultAvailable && !!getState().getIn(['compose', 'adult_mark']);
-    const sensitive = !!getState().getIn(['compose', 'sensitive']) || !!getState().getIn(['compose', 'spoiler']) || adultMark;
+    const gnAvail = !!getState().getIn(['meta', 'gn_meta']);
+    const gnFlag = gnAvail && !!getState().getIn(['compose', 'gn_flag_k']);
+    const sensitive = !!getState().getIn(['compose', 'sensitive']) || !!getState().getIn(['compose', 'spoiler']) || gnFlag;
 
     api().request({
       url: statusId === null ? '/api/v1/statuses' : `/api/v1/statuses/${statusId}`,
@@ -236,7 +236,7 @@ export function submitCompose(successCallback) {
         media_ids: media.map(item => item.get('id')),
         media_attributes,
         sensitive,
-        ...(adultAvailable ? { adult_mark: adultMark } : {}),
+        ...(gnAvail ? { gn_flag_k: gnFlag } : {}),
         visibility,
         poll: getState().getIn(['compose', 'poll'], null),
         language: getState().getIn(['compose', 'language']),
@@ -756,9 +756,9 @@ export function unmountCompose() {
 }
 
 // GHOSTNODE (R5b)
-export function changeComposeAdultMark() {
+export function changeComposeGnFlag() {
   return {
-    type: COMPOSE_ADULT_MARK_CHANGE,
+    type: COMPOSE_GN_FLAG_CHANGE,
   };
 }
 

@@ -153,7 +153,7 @@ class ReportReasonSelector extends PureComponent {
     return (
       <div className='report-reason-selector'>
         <Category id='other' text={intl.formatMessage(messages.other)} selected={category === 'other'} onSelect={this.handleSelect} disabled={disabled} />
-        {category === 'ghostnode_unmarked_sensitive' && this.props.ghostnode_label && <Category id='ghostnode_unmarked_sensitive' text={this.props.ghostnode_label} selected onSelect={this.handleSelect} disabled={disabled} />}{/* GHOSTNODE (R5b): wording from the server, only behind the gate */}
+        {category === 'gn_cat_x' && this.props.gn_label && <Category id='gn_cat_x' text={this.props.gn_label} selected onSelect={this.handleSelect} disabled={disabled} />}{/* GHOSTNODE (R5b): wording from the server, only behind the gate */}
         <Category id='legal' text={intl.formatMessage(messages.legal)} selected={category === 'legal'} onSelect={this.handleSelect} disabled={disabled} />
         <Category id='spam' text={intl.formatMessage(messages.spam)} selected={category === 'spam'} onSelect={this.handleSelect} disabled={disabled} />
         <Category id='violation' text={intl.formatMessage(messages.violation)} selected={category === 'violation'} onSelect={this.handleSelect} disabled={disabled || rules.length === 0}>

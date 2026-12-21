@@ -16,6 +16,7 @@ class Api::V1::Timelines::TagController < Api::V1::Timelines::TopicController
 
   def load_tag
     @tag = Tag.find_normalized(params[:id])
+    @tag = nil unless Ghostnode::AdultTags.open?(@tag) # GHOSTNODE (R5c): like an unknown tag
   end
 
   def load_statuses

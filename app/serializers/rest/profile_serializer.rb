@@ -19,6 +19,10 @@ class REST::ProfileSerializer < ActiveModel::Serializer
     object.id.to_s
   end
 
+  def featured_tags # GHOSTNODE (R5c): a tag that only marked posts use is not listed without the gate
+    Ghostnode::AdultTags.featured(object.featured_tags)
+  end
+
   def formatted_note
     account_bio_format(object)
   end

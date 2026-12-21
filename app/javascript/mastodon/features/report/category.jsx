@@ -29,7 +29,7 @@ const messages = defineMessages({
 
 const mapStateToProps = state => ({
   rules: state.getIn(['server', 'server', 'item', 'rules'], []),
-  adultTexts: state.getIn(['meta', 'ghostnode_adult']), // GHOSTNODE (R5b): only people behind the gate get the key and its wording
+  gnTexts: state.getIn(['meta', 'gn_meta']), // GHOSTNODE (R5b): only people behind the gate get the key and its wording
 });
 
 class Category extends PureComponent {
@@ -37,7 +37,7 @@ class Category extends PureComponent {
   static propTypes = {
     onNextStep: PropTypes.func.isRequired,
     rules: PropTypes.arrayOf(PropTypes.object),
-    adultTexts: PropTypes.object,
+    gnTexts: PropTypes.object,
     category: PropTypes.string,
     onChangeCategory: PropTypes.func.isRequired,
     startedFrom: PropTypes.oneOf(['status', 'account']),
@@ -69,7 +69,7 @@ class Category extends PureComponent {
   };
 
   render () {
-    const { category, startedFrom, rules, intl, adultTexts } = this.props;
+    const { category, startedFrom, rules, intl, gnTexts } = this.props;
 
     let options = rules.length > 0 ? [
       'dislike',
@@ -84,8 +84,8 @@ class Category extends PureComponent {
       'other',
     ];
 
-    if (adultTexts && startedFrom === 'status') {
-      options = [...options.filter(item => item !== 'other'), 'ghostnode_unmarked_sensitive', 'other']; // GHOSTNODE (R5b)
+    if (gnTexts && startedFrom === 'status') {
+      options = [...options.filter(item => item !== 'other'), 'gn_cat_x', 'other']; // GHOSTNODE (R5b)
     }
 
     if (startedFrom === 'collection') {
@@ -107,8 +107,8 @@ class Category extends PureComponent {
               value={item}
               checked={category === item}
               onToggle={this.handleCategoryToggle}
-              label={item === 'ghostnode_unmarked_sensitive' ? adultTexts.get('report_reason') : intl.formatMessage(messages[item])}
-              description={item === 'ghostnode_unmarked_sensitive' ? adultTexts.get('report_reason_description') : intl.formatMessage(messages[`${item}_description`])}
+              label={item === 'gn_cat_x' ? gnTexts.get('c') : intl.formatMessage(messages[item])}
+              description={item === 'gn_cat_x' ? gnTexts.get('d') : intl.formatMessage(messages[`${item}_description`])}
             />
           ))}
         </div>

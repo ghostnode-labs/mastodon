@@ -163,7 +163,13 @@ else
   Rails.configuration.x.file_storage_root_path = ENV.fetch('PAPERCLIP_ROOT_PATH', File.join(':rails_root', 'public', 'system'))
   Paperclip::Attachment.default_options.merge!(
     storage: :filesystem,
-    path: File.join(Rails.configuration.x.file_storage_root_path, ':prefix_path:class', ':attachment', ':id_partition', ':style', ':filename'),
+    # GHOSTNODE (R5c): the files of attachments flagged ghostnode_private (media of marked posts) lie in a private root outside
+    # public/ (Ghostnode::PrivateMedia); the path follows the flag, evaluated at every call
+    path: lambda { |attachment|
+      private_files = attachment.instance.respond_to?(:ghostnode_private?) && attachment.instance.ghostnode_private?
+      storage_root = private_files ? (Ghostnode::PrivateMedia.root || '/nonexistent-ghostnode-private') : Rails.configuration.x.file_storage_root_path
+      File.join(storage_root, ':prefix_path:class', ':attachment', ':id_partition', ':style', ':filename')
+    },
     url: ENV.fetch('PAPERCLIP_ROOT_URL', '/system') + "/#{PATH}"
   )
 end

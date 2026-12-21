@@ -40,5 +40,6 @@ class Api::V1::TagsController < Api::BaseController
     return not_found unless Tag::HASHTAG_NAME_RE.match?(params[:id])
 
     @tag = Tag.find_normalized(params[:id]) || Tag.new(name: params[:id], display_name: params[:id])
+    @tag = Tag.new(name: params[:id], display_name: params[:id]) if action_name == 'show' && !Ghostnode::AdultTags.open?(@tag) # GHOSTNODE (R5c): same answer as for an unknown name
   end
 end

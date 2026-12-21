@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 #
-# GhostNode (stage R5a): only the hook of the report category `ghostnode_unmarked_sensitive` ("not marked"). The category itself is
+# GhostNode (stage R5a): only the hook of the report category `gn_cat_x` ("not marked"). The category itself is
 # the enum entry in Report (marked patch). Who may use it: a local reporter that passes the gate (Ghostnode::Gate.adult?) - for
 # everybody else it does not exist (same error as any unknown category). Stage R5b: whoever reads the report without the gate
 # (Ghostnode::AdultView, the one reading check point) sees the plain category "other" - in the admin pages, in the API and in the
@@ -11,7 +11,7 @@
 # config/initializers/ghostnode_gate.rb.
 module Ghostnode
   module ReportCategory
-    CATEGORY = 'ghostnode_unmarked_sensitive'
+    CATEGORY = 'gn_cat_x'
 
     extend ActiveSupport::Concern
 

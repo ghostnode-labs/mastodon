@@ -1,0 +1,220 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+
+require 'rails_helper'
+
+# GhostNode (stage R5c): media files of marked posts lie outside public/ and are delivered only through the gate. WebMock only
+# (a fake website), no real account. The delivery answers X-Accel-Redirect (the web server sends the file).
+RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request do
+  around { |example| ClimateControl.modify(ghostnode_env) { example.run } }
+
+  let(:author) { ghostnode_user(sub: '42') }
+  let(:viewer) { ghostnode_user(sub: '43') }
+  let(:author_headers) { { 'Authorization' => "Bearer #{Fabricate(:accessible_access_token, resource_owner_id: author.id, scopes: 'read write').token}" } }
+  let(:viewer_headers) { { 'Authorization' => "Bearer #{Fabricate(:accessible_access_token, resource_owner_id: viewer.id, scopes: 'read write').token}" } }
+  let(:media) { Fabricate(:media_attachment, account: author.account) }
+  let(:private_root) { Ghostnode::PrivateMedia.root }
+
+  def stub_gate(adult_subs: %w(42 43), panic: false)
+    stub_site do |act, body|
+      case act
+      when 'gate.check'
+        ok = body['area'] == 'adult' ? adult_subs.include?(body['sub']) : true
+        { 'ok' => ok, 'reason' => ok ? '' : 'denied', 'ttl' => 0 }
+      when 'state.get' then { 'ok' => true, 'maintenance' => false, 'panic' => panic, 'adult_off' => panic, 'version' => 1 }
+      when 'user.get' then { 'ok' => true, 'found' => true, 'active' => true, 'banned' => false, 'deleted' => false, 'username' => 'u', 'roles' => [], 'perms' => [], 'twofa_ok' => true }
+      when 'audit.write' then { 'ok' => true, 'id' => 1 }
+      else { 'ok' => false, 'error' => 'unknown_act' }
+      end
+    end
+    Ghostnode::Gate.invalidate_all
+  end
+
+  def public_files(record)
+    Ghostnode::PrivateMedia.paths(record).select { |path| File.file?(path) }
+  end
+
+  def post_marked
+    post '/api/v1/statuses', headers: author_headers, params: { status: 'with picture', media_ids: [media.id.to_s], gn_flag_k: true, visibility: 'public' }
+    expect(response).to have_http_status(200)
+    Status.unscoped.find(response.parsed_body['id'])
+  end
+
+  def signed_path(record = media, viewer_account = viewer.account, kind: 'f', style: 'original', now: Time.now.to_i)
+    Ghostnode::PrivateMedia.path(record, kind, style, viewer_account, now: now)
+  end
+
+  after { FileUtils.rm_rf(Rails.root.join('tmp', 'ghostnode_private_media')) }
+
+  before { stub_gate }
+
+  describe 'marking' do
+    it 'moves the files out of public/ into the private root and flags the attachment' do
+      original = media.file.path(:original)
+      expect(File.file?(original)).to be true
+      expect(original).to_not start_with(private_root)
+      post_marked
+      media.reload
+      expect(media).to be_ghostnode_private
+      expect(File.exist?(original)).to be false
+      expect(media.file.path(:original)).to start_with("#{private_root}/")
+      expect(File.file?(media.file.path(:original))).to be true
+      expect(public_files(media)).to all(start_with(private_root))
+      expect(media.file.path(:original)).to_not start_with(Rails.public_path.to_s)
+    end
+
+    it 'moves the files back when the post is unmarked' do
+      status = post_marked
+      private_path = media.reload.file.path(:original)
+      put "/api/v1/statuses/#{status.id}", headers: author_headers, params: { status: 'with picture', media_ids: [media.id.to_s], gn_flag_k: false }
+      expect(response).to have_http_status(200)
+      media.reload
+      expect(media).to_not be_ghostnode_private
+      expect(File.exist?(private_path)).to be false
+      expect(File.file?(media.file.path(:original))).to be true
+      expect(media.file.path(:original)).to_not start_with(private_root)
+    end
+
+    it 'fails closed (422, nothing marked) when no private storage is available' do
+      allow(Ghostnode::PrivateMedia).to receive(:available?).and_return(false)
+      expect { post '/api/v1/statuses', headers: author_headers, params: { status: 'x', media_ids: [media.id.to_s], gn_flag_k: true } }.to_not change(Status.unscoped, :count)
+      expect(response).to have_http_status(422)
+      expect(media.reload).to_not be_ghostnode_private
+      expect(File.file?(media.file.path(:original))).to be true
+    end
+
+    it 'rolls the copy back when the transaction fails' do
+      status = Fabricate(:status, account: author.account, text: 'x')
+      media.update_columns(status_id: status.id)
+      status.update_columns(adult_mark: true)
+      begin
+        ActiveRecord::Base.transaction do
+          Ghostnode::PrivateMedia.sync_status(status.reload)
+          raise ActiveRecord::Rollback
+        end
+      end
+      expect(media.reload).to_not be_ghostnode_private
+      expect(File.file?(media.file.path(:original))).to be true
+      expect(Dir.glob("#{private_root}/**/*").select { |f| File.file?(f) }).to be_empty
+    end
+
+    it 'sweeps an attachment whose place does not match the mark' do
+      status = Fabricate(:status, account: author.account, text: 'x')
+      media.update_columns(status_id: status.id)
+      status.update_columns(adult_mark: true)
+      expect(Ghostnode::PrivateMedia.sweep).to eq 1
+      expect(media.reload).to be_ghostnode_private
+    end
+  end
+
+  describe 'the serializer' do
+    it 'gives people behind the gate a short-lived signed address, never the storage path' do
+      status = post_marked
+      get "/api/v1/statuses/#{status.id}", headers: viewer_headers
+      expect(response).to have_http_status(200)
+      attachment = response.parsed_body['media_attachments'].first
+      expect(attachment['url']).to match(%r{/gn/m/#{media.id}/f/original/\d+/#{viewer.account_id}/[A-Za-z0-9_-]{43}\z})
+      expect(attachment['preview_url']).to match(%r{/gn/m/#{media.id}/f/small/})
+      expect(response.body).to_not include('/system/')
+      expect(response.body).to_not include(private_root)
+    end
+
+    it 'gives people without the gate nothing: the post does not exist for them' do
+      status = post_marked
+      stub_gate(adult_subs: [])
+      get "/api/v1/statuses/#{status.id}", headers: viewer_headers
+      expect(response).to have_http_status(404)
+      get "/api/v1/accounts/#{author.account_id}/statuses", headers: viewer_headers
+      expect(response.body).to_not include(media.id.to_s)
+      expect(response.body).to_not include('/gn/m/')
+    end
+  end
+
+  describe 'delivery' do
+    before { post_marked }
+
+    it 'answers X-Accel-Redirect with the gate open and sends no body' do
+      get signed_path
+      expect(response).to have_http_status(200)
+      expect(response.headers['X-Accel-Redirect']).to start_with("#{Ghostnode::PrivateMedia.internal_prefix}/media_attachments/files/")
+      expect(response.headers['X-Accel-Redirect']).to_not include(private_root)
+      expect(response.headers['Content-Type']).to eq 'image/jpeg'
+      expect(response.headers['Cache-Control']).to eq 'private, no-store'
+      expect(response.headers['X-Content-Type-Options']).to eq 'nosniff'
+      expect(response.body).to be_empty
+    end
+
+    it 'answers the small preview and the thumbnail kinds only when the file exists' do
+      get signed_path(style: 'small')
+      expect(response).to have_http_status(404) # the fixture has no generated preview
+      small = media.reload.file.path(:small)
+      FileUtils.mkdir_p(File.dirname(small))
+      FileUtils.cp(media.file.path(:original), small)
+      get signed_path(style: 'small')
+      expect(response).to have_http_status(200)
+      get signed_path(kind: 't')
+      expect(response).to have_http_status(404) # no custom thumbnail
+    end
+
+    it 'answers 404 without the gate (viewer in the address no longer passes)' do
+      stub_gate(adult_subs: ['42'])
+      get signed_path
+      expect(response).to have_http_status(404)
+      expect(response.headers).to_not have_key('X-Accel-Redirect')
+    end
+
+    it 'answers 404 during a panic' do
+      stub_gate(panic: true)
+      get signed_path
+      expect(response).to have_http_status(404)
+    end
+
+    it 'answers 404 while the website is unreachable' do
+      stub_request(:post, "#{GhostnodeSiteHelpers::SITE_URL}/sozapi.php").to_timeout
+      Ghostnode::Gate.invalidate_all
+      get signed_path
+      expect(response).to have_http_status(404)
+    end
+
+    it 'answers 404 for an expired address and for one signed too far ahead' do
+      get signed_path(now: Time.now.to_i - Ghostnode::PrivateMedia::TTL - 5)
+      expect(response).to have_http_status(404)
+      get signed_path(now: Time.now.to_i + 3_600)
+      expect(response).to have_http_status(404)
+    end
+
+    it 'answers 404 for a wrong or altered signature, another viewer, another file' do
+      path = signed_path
+      get path.sub(%r{/[A-Za-z0-9_-]{43}\z}, "/#{'A' * 43}")
+      expect(response).to have_http_status(404)
+      get path.sub("/#{viewer.account_id}/", "/#{author.account_id}/")
+      expect(response).to have_http_status(404)
+      get path.sub("/gn/m/#{media.id}/", "/gn/m/#{media.id + 1}/")
+      expect(response).to have_http_status(404)
+      get path.sub('/original/', '/small/')
+      expect(response).to have_http_status(404)
+    end
+
+    it 'answers 404 for an attachment that is not flagged (public media is never delivered here)' do
+      other = Fabricate(:media_attachment, account: author.account)
+      get signed_path(other)
+      expect(response).to have_http_status(404)
+    end
+
+    it 'does not serve the private file from the public storage path' do
+      relative = media.reload.file.path(:original).delete_prefix("#{private_root}/")
+      expect(File.exist?(Rails.public_path.join('system', relative))).to be false
+    end
+  end
+
+  describe 'secret' do
+    it 'derives the key from the secret base when no own secret is set, and prefers an own one' do
+      path = signed_path
+      ClimateControl.modify(GHOSTSOZIALS_MEDIA_SECRET: 'a' * 40) do
+        expect(Ghostnode::PrivateMedia.signature_ok?(media.id, 'f', 'original', path.split('/')[6], viewer.account_id, path.split('/').last)).to be false
+      end
+    end
+  end
+end

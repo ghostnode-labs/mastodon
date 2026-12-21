@@ -8,6 +8,9 @@ en:
       report_reason: "Not marked as 18+"
       report_reason_description: "The post is missing its 18+ mark"
       switch: "🔞 18+ content"
+    neutral_notice:
+      report_elsewhere: "This report is handled on the website."
+      subject: "There is a new notification"
     roles:
       managed_hint: Rights come from the GhostNode centre.
     server_stages:
@@ -25,4 +28,4 @@ en:
   user_mailer:
     warning:
       categories:
-        ghostnode_unmarked_sensitive: Other
+        gn_cat_x: Other

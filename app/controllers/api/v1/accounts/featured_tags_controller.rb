@@ -13,6 +13,6 @@ class Api::V1::Accounts::FeaturedTagsController < Api::V1::Accounts::BaseControl
   private
 
   def set_featured_tags
-    @featured_tags = @account.unavailable? ? [] : @account.featured_tags
+    @featured_tags = @account.unavailable? ? [] : Ghostnode::AdultTags.featured(@account.featured_tags) # GHOSTNODE (R5c)
   end
 end

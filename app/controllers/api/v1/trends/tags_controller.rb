@@ -24,7 +24,7 @@ class Api::V1::Trends::TagsController < Api::BaseController
 
   def set_tags
     @tags = if enabled?
-              tags_from_trends.offset(offset_param).limit(limit_param(DEFAULT_TAGS_LIMIT))
+              Ghostnode::AdultTags.filter(tags_from_trends.offset(offset_param).limit(limit_param(DEFAULT_TAGS_LIMIT))) # GHOSTNODE (R5c): marked-only tags are not trending without the gate
             else
               []
             end

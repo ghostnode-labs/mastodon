@@ -12,7 +12,7 @@ class REST::ReportSerializer < ActiveModel::Serializer
   end
 
   def status_ids
-    object&.status_ids&.map(&:to_s)
+    object&.ghostnode_status_ids&.map(&:to_s) # GHOSTNODE (R5c): marked posts are not listed without the gate
   end
 
   def rule_ids

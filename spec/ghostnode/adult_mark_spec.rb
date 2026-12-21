@@ -26,7 +26,7 @@ RSpec.describe 'Ghostnode marked posts: writing and federation', :ghostnode, typ
   describe 'creating' do
     it 'refuses a person without the gate with 403 and creates nothing' do
       stub_author_site(gate: false)
-      expect { post '/api/v1/statuses', headers: headers, params: { status: 'hello', adult_mark: true } }.to_not change(Status, :count)
+      expect { post '/api/v1/statuses', headers: headers, params: { status: 'hello', gn_flag_k: true } }.to_not change(Status, :count)
       expect(response).to have_http_status(403)
     end
 
@@ -34,21 +34,21 @@ RSpec.describe 'Ghostnode marked posts: writing and federation', :ghostnode, typ
       stub_author_site(gate: false)
       expect { post '/api/v1/statuses', headers: headers, params: { status: 'hello' } }.to change(Status, :count).by(1)
       expect(response).to have_http_status(200)
-      expect(response.parsed_body).to_not have_key('adult_mark')
+      expect(response.parsed_body).to_not have_key('gn_flag_k')
     end
 
     it 'marks the post, makes it sensitive and does not count it' do
       stub_author_site(gate: true)
-      expect { post '/api/v1/statuses', headers: headers, params: { status: 'hello', adult_mark: true, sensitive: false } }.to change(Status.unscoped, :count).by(1)
+      expect { post '/api/v1/statuses', headers: headers, params: { status: 'hello', gn_flag_k: true, sensitive: false } }.to change(Status.unscoped, :count).by(1)
       expect(response).to have_http_status(200)
-      expect(response.parsed_body).to include('adult_mark' => true, 'sensitive' => true)
+      expect(response.parsed_body).to include('gn_flag_k' => true, 'sensitive' => true)
       expect(author.account.reload.statuses_count).to eq 0
       expect(author.account.last_status_at).to be_nil
     end
 
     it 'refuses to schedule a marked post without the gate' do
       stub_author_site(gate: false)
-      post '/api/v1/statuses', headers: headers, params: { status: 'later', adult_mark: true, scheduled_at: 1.day.from_now.iso8601 }
+      post '/api/v1/statuses', headers: headers, params: { status: 'later', gn_flag_k: true, scheduled_at: 1.day.from_now.iso8601 }
       expect(response).to have_http_status(403)
     end
   end
@@ -58,7 +58,7 @@ RSpec.describe 'Ghostnode marked posts: writing and federation', :ghostnode, typ
 
     it 'refuses to change the mark without the gate' do
       stub_author_site(gate: false)
-      put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me', adult_mark: true }
+      put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me', gn_flag_k: true }
       expect(response).to have_http_status(403)
       expect(status.reload.adult_mark).to be false
     end
@@ -66,14 +66,14 @@ RSpec.describe 'Ghostnode marked posts: writing and federation', :ghostnode, typ
     it 'lets a person with the gate mark and unmark it, and retracts / publishes it' do
       stub_author_site(gate: true)
       Sidekiq::Testing.fake! do
-        put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me', adult_mark: true }
+        put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me', gn_flag_k: true }
         expect(response).to have_http_status(200)
         expect(status.reload).to be_adult_mark
         expect(status).to be_sensitive
         expect(ActivityPub::DeliveryWorker.jobs.map { |j| j['args'].last }).to include('ghostnode_retract' => true)
 
         ActivityPub::DistributionWorker.clear
-        put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me again', adult_mark: false }
+        put "/api/v1/statuses/#{status.id}", headers: headers, params: { status: 'edit me again', gn_flag_k: false }
         expect(response).to have_http_status(200)
         expect(status.reload.adult_mark).to be false
         expect(ActivityPub::DistributionWorker.jobs.size).to eq 1

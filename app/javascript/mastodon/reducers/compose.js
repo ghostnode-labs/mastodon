@@ -44,7 +44,7 @@ import {
   COMPOSE_SUGGESTION_TAGS_UPDATE,
   COMPOSE_TAG_HISTORY_UPDATE,
   COMPOSE_SENSITIVITY_CHANGE,
-  COMPOSE_ADULT_MARK_CHANGE,
+  COMPOSE_GN_FLAG_CHANGE,
   COMPOSE_SPOILERNESS_CHANGE,
   COMPOSE_SPOILER_TEXT_CHANGE,
   COMPOSE_LANGUAGE_CHANGE,
@@ -67,7 +67,7 @@ import { uuid } from '../uuid';
 
 const initialState = ImmutableMap({
   mounted: 0,
-  adult_mark: false, // GHOSTNODE (R5b)
+  gn_flag_k: false, // GHOSTNODE (R5b)
   sensitive: false,
   spoiler: false,
   spoiler_text: '',
@@ -137,7 +137,7 @@ function clearAll(state) {
     map.set('in_reply_to', null);
     map.set('privacy', state.get('default_privacy'));
     map.set('sensitive', state.get('default_sensitive'));
-    map.set('adult_mark', false);
+    map.set('gn_flag_k', false);
     map.set('language', state.get('default_language'));
     map.update('media_attachments', list => list.clear());
     map.set('progress', 0);
@@ -454,9 +454,9 @@ export const composeReducer = (state = initialState, action) => {
       map.set('sensitive', !state.get('sensitive'));
       map.set('idempotencyKey', uuid());
     });
-  case COMPOSE_ADULT_MARK_CHANGE:
+  case COMPOSE_GN_FLAG_CHANGE:
     return state.withMutations(map => {
-      map.set('adult_mark', !state.get('adult_mark'));
+      map.set('gn_flag_k', !state.get('gn_flag_k'));
       map.set('idempotencyKey', uuid());
     });
   case COMPOSE_SPOILERNESS_CHANGE:
@@ -597,7 +597,7 @@ export const composeReducer = (state = initialState, action) => {
       map.set('caretPosition', null);
       map.set('idempotencyKey', uuid());
       map.set('sensitive', action.status.get('sensitive'));
-      map.set('adult_mark', !!action.status.get('adult_mark'));
+      map.set('gn_flag_k', !!action.status.get('gn_flag_k'));
       map.set('language', action.status.get('language'));
       map.set('id', null);
       map.set('quoted_status_id', action.quoted_status_id);
@@ -633,7 +633,7 @@ export const composeReducer = (state = initialState, action) => {
       map.set('caretPosition', null);
       map.set('idempotencyKey', uuid());
       map.set('sensitive', action.status.get('sensitive'));
-      map.set('adult_mark', !!action.status.get('adult_mark'));
+      map.set('gn_flag_k', !!action.status.get('gn_flag_k'));
       map.set('language', action.status.get('language'));
       map.set('quoted_status_id', action.status.getIn(['quote', 'quoted_status'], null));
       // Mastodon-authored posts can be expected to have at most one automatic approval policy

@@ -189,7 +189,7 @@ RSpec.describe 'Ghostnode marked posts: reading', :ghostnode, type: :request do
       expect(response.body).to include(marked_post.id.to_s)
       get "/api/v1/statuses/#{marked_post.id}", headers: headers
       expect(response).to have_http_status(200)
-      expect(response.parsed_body).to include('adult_mark' => true, 'sensitive' => true)
+      expect(response.parsed_body).to include('gn_flag_k' => true, 'sensitive' => true)
       get '/api/v1/timelines/public', headers: headers
       expect(response.body).to include(marked_post.id.to_s)
       get '/api/v1/notifications', headers: headers
@@ -198,7 +198,7 @@ RSpec.describe 'Ghostnode marked posts: reading', :ghostnode, type: :request do
 
     it 'does not show the key on plain posts' do
       get "/api/v1/statuses/#{open_post.id}", headers: headers
-      expect(response.parsed_body).to_not have_key('adult_mark')
+      expect(response.parsed_body).to_not have_key('gn_flag_k')
     end
 
     it 'closes at once when the website says panic (state.changed) - no stale answer' do
@@ -320,11 +320,11 @@ RSpec.describe 'Ghostnode marked posts: reading', :ghostnode, type: :request do
     it 'shows the report category only behind the gate' do
       stub_viewer_site(adult_subs: ['42'])
       report = Report.new(account: viewer.account, target_account: author.account)
-      report.update_columns(category: Report.categories[:ghostnode_unmarked_sensitive]) if report.save(validate: false)
+      report.update_columns(category: Report.categories[:gn_cat_x]) if report.save(validate: false)
       Ghostnode::AdultView.open_for!(-> { viewer.account })
       expect(report.reload.category).to eq 'other'
       Ghostnode::AdultView.open_for!(-> { author.account })
-      expect(report.reload.category).to eq 'ghostnode_unmarked_sensitive'
+      expect(report.reload.category).to eq 'gn_cat_x'
     ensure
       Ghostnode::AdultView::State.reset
     end

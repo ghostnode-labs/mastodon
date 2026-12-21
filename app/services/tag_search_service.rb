@@ -18,6 +18,7 @@ class TagSearchService < BaseService
 
       results   = from_elasticsearch if Chewy.enabled?
       results ||= from_database
+      results = Ghostnode::AdultTags.filter(results) # GHOSTNODE (R5c): tags that only marked posts use are not found without the gate
 
       span.set_attribute('search.results.count', results.size)
 
@@ -114,6 +115,6 @@ class TagSearchService < BaseService
   end
 
   def from_database
-    Tag.search_for(@query, @limit, @offset, @options)
+    Ghostnode::AdultTags.tags(Tag).search_for(@query, @limit, @offset, @options) # GHOSTNODE (R5c)
   end
 end

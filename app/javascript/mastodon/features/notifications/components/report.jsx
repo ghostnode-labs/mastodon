@@ -25,12 +25,12 @@ class Report extends ImmutablePureComponent {
     account: ImmutablePropTypes.record.isRequired,
     report: ImmutablePropTypes.map.isRequired,
     hidden: PropTypes.bool,
-    ghostnodeReportLabel: PropTypes.string,
+    gnReportLabel: PropTypes.string,
     intl: PropTypes.object.isRequired,
   };
 
   render () {
-    const { intl, hidden, report, account, ghostnodeReportLabel } = this.props;
+    const { intl, hidden, report, account, gnReportLabel } = this.props;
 
     if (!report) {
       return null;
@@ -54,7 +54,7 @@ class Report extends ImmutablePureComponent {
           <div>
             <RelativeTimestamp timestamp={report.get('created_at')} long /> · <FormattedMessage id='report_notification.attached_statuses' defaultMessage='{count, plural, one {# post} other {# posts}} attached' values={{ count: report.get('status_ids').size }} />
             <br />
-            <strong>{messages[report.get('category')] ? intl.formatMessage(messages[report.get('category')]) : (ghostnodeReportLabel || intl.formatMessage(messages.other))}</strong>{/* GHOSTNODE (R5b): own category, wording from the server */}
+            <strong>{messages[report.get('category')] ? intl.formatMessage(messages[report.get('category')]) : (gnReportLabel || intl.formatMessage(messages.other))}</strong>{/* GHOSTNODE (R5b): own category, wording from the server */}
           </div>
 
           <div className='notification__report__actions'>
@@ -69,7 +69,7 @@ class Report extends ImmutablePureComponent {
 
 // GHOSTNODE (R5b): the wording of the own report category comes from the server (meta, only behind the gate)
 const mapStateToProps = state => ({
-  ghostnodeReportLabel: state.getIn(['meta', 'ghostnode_adult', 'report_reason']),
+  gnReportLabel: state.getIn(['meta', 'gn_meta', 'c']),
 });
 
 export default connect(mapStateToProps)(injectIntl(Report));

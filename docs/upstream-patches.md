@@ -185,7 +185,7 @@ Modified upstream files (marked `GHOSTNODE` in the code):
 | --- | --- | --- |
 | `config/routes.rb` | 2026-12-20 | `/sidekiq` and `/pghero` are mounted only when `Ghostnode::Gate.devops_allowed?` (local role AND the website says admin right now; fail closed, emergency accounts with 2FA excepted, every use audited) and, as an extra route constraint, `Ghostnode::Gate.devops_session?` (GhostID session only - these mounts are outside every controller, so the gate's sign-in rule is repeated here) |
 | `config/navigation.rb` | 2026-12-20 | One item "Server-Stufen" in the moderation menu, rendered only for viewers behind the gate (`ghostnode_adult_viewer?`) with `manage_federation` |
-| `app/models/report.rb` | 2026-12-20 | One enum entry `ghostnode_unmarked_sensitive: 9_000` (hook only; `Ghostnode::ReportCategory` lets only gate-passing local reporters use it, wording comes in R5b) |
+| `app/models/report.rb` | 2026-12-20 | One enum entry `gn_cat_x: 9_000` (hook only; `Ghostnode::ReportCategory` lets only gate-passing local reporters use it, wording comes in R5b) |
 | `app/services/activitypub/process_account_service.rb` | 2026-12-20 | One line: `Ghostnode::DomainRule.rule_for` so a server of the separate list is suspended like a domain block (no row in `domain_blocks`) |
 | `db/schema.rb` | 2026-12-20 | Generated: tables `ghostnode_site_suspensions`, `ghostnode_adult_domains` |
 
@@ -212,7 +212,7 @@ Added files (own code, AGPL-3.0-only):
 | `app/lib/ghostnode/account_jobs.rb` | 2026-12-20 | Cancels scheduled posts and imports (rows and Sidekiq jobs) of a banned or deleted account |
 | `app/lib/ghostnode/domain_rule.rb` | 2026-12-20 | `DomainBlock.suspend?/blocked?/reject_media?` also true for servers of the separate list |
 | `app/lib/ghostnode/adult_domains.rb` | 2026-12-20 | Add / remove a server of the separate list (audited, neutral) |
-| `app/lib/ghostnode/report_category.rb` | 2026-12-20 | Hook of the report category `ghostnode_unmarked_sensitive` |
+| `app/lib/ghostnode/report_category.rb` | 2026-12-20 | Hook of the report category `gn_cat_x` |
 | `app/models/ghostnode/adult_domain.rb` | 2026-12-20 | Model of the separate server list (cached match incl. subdomains) |
 | `app/models/ghostnode/site_suspension.rb` | 2026-12-20 | Marks suspensions made because of the website's ban or deletion (only a `ban` with the same `suspended_at` is lifted again) |
 | `app/lib/ghostnode/purge_guard.rb` | 2026-12-20 | Prepended to `Scheduler::SuspendedUserCleanupScheduler`: Mastodon's 30-day purge skips accounts suspended for a website ban (the loop is adapted from upstream v5.0.4, header with origin) |
@@ -530,10 +530,10 @@ Added files (own code, AGPL-3.0-only):
 | `app/lib/ghostnode/adult_texts.rb` | 2026-12-21 | Opus review: wording of switch, question and report reason from the server, only behind the gate (never in the public JS locale files) |
 | `app/policies/nil_class_policy.rb` | 2026-12-21 | Opus review: a hidden associated record (`authorize nil`) is denied = 404 instead of an error page |
 | `spec/ghostnode/adult_review_spec.rb` | 2026-12-21 | Opus review: embeds, polls/media, webhooks, oversized bodies, albums, wording, streaming of report notifications |
-| `config/locales/ghostnode.fr.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
-| `config/locales/ghostnode.ja.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
-| `config/locales/ghostnode.de.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
-| `config/locales/ghostnode.en.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.ghostnode_unmarked_sensitive`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.fr.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.gn_cat_x`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.ja.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.gn_cat_x`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.de.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.gn_cat_x`); wording `ghostnode.adult_ui.*` (server side) |
+| `config/locales/ghostnode.en.yml` | 2026-12-21 | Neutral label for the mail / strike list (`user_mailer.warning.categories.gn_cat_x`); wording `ghostnode.adult_ui.*` (server side) |
 | `spec/ghostnode/adult_leak_spec.rb` | 2026-12-21 | Leak tests (no gate, logged out, website down, panic, open gate), writing, inheritance, outgoing federation |
 | `spec/ghostnode/adult_mark_spec.rb` | 2026-12-21 | Leak tests (no gate, logged out, website down, panic, open gate), writing, inheritance, outgoing federation |
 

@@ -20,7 +20,7 @@ class REST::CredentialAccountSerializer < REST::AccountSerializer
       indexable: object.indexable,
       attribution_domains: object.attribution_domains,
       quote_policy: user.setting_default_quote_policy,
-    }.tap { |hash| hash[:ghostnode_adult] = true if Ghostnode::Gate.adult?(object) } # GHOSTNODE (R5b): the key exists only behind the gate
+    }.tap { |hash| hash[:gn_meta] = true if Ghostnode::Gate.adult?(object) } # GHOSTNODE (R5b): the key exists only behind the gate
   end
 
   def role

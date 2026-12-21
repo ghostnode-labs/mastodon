@@ -8,7 +8,10 @@ fr:
       report_reason: "Non marqué 18+"
       report_reason_description: "Le message n’a pas sa marque 18+"
       switch: "🔞 Contenu 18+"
+    neutral_notice:
+      report_elsewhere: "Ce signalement est traité sur le site web."
+      subject: "Il y a une nouvelle notification"
   user_mailer:
     warning:
       categories:
-        ghostnode_unmarked_sensitive: Autre
+        gn_cat_x: Autre

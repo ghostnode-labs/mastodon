@@ -21,6 +21,11 @@ Rails.application.routes.draw do
 
   get 'health', to: 'health#show'
 
+  # GHOSTNODE (R5c): media files of marked posts, only through the gate (short-lived signed address), see docs/upstream-patches.md
+  get '/gn/m/:id/:which/:style/:exp/:viewer/:sig', to: 'ghostnode/private_media#show', as: :ghostnode_private_media, format: false,
+                                                   constraints: { id: /\d+/, which: /[ft]/, style: /[a-z_]{1,16}/, exp: /\d{9,12}/, viewer: /\d+/, sig: /[A-Za-z0-9_-]{43}/ }
+  # END GHOSTNODE
+
   authenticate :user, ->(user) { Ghostnode::Gate.devops_allowed?(user) } do # GHOSTNODE: website decides (fail closed), see docs/upstream-patches.md
     constraints(->(request) { Ghostnode::Gate.devops_session?(request) }) do # GHOSTNODE: GhostID session only, see docs/upstream-patches.md
       mount Sidekiq::Web, at: 'sidekiq', as: :sidekiq

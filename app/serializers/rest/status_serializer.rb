@@ -10,7 +10,7 @@ class REST::StatusSerializer < ActiveModel::Serializer
              :uri, :url, :replies_count, :reblogs_count,
              :favourites_count, :quotes_count, :edited_at
 
-  attribute :adult_mark, if: -> { object.adult_mark? } # GHOSTNODE (R5b): the key exists only on marked posts (which only people behind the gate see)
+  attribute :gn_flag_k, if: -> { object.adult_mark? } # GHOSTNODE (R5b/R5c): the key exists only on marked posts (which only people behind the gate see)
   attribute :favourited, if: :current_user?
   attribute :reblogged, if: :current_user?
   attribute :muted, if: :current_user?
@@ -40,6 +40,10 @@ class REST::StatusSerializer < ActiveModel::Serializer
 
   def quote
     object.quote if object.quote&.acceptable?
+  end
+
+  def gn_flag_k # GHOSTNODE (R5c): neutral key for the mark (the column keeps its internal name)
+    true
   end
 
   def id

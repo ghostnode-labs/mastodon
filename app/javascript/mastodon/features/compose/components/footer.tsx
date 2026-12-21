@@ -14,7 +14,7 @@ import {
 
 import {
   addPoll,
-  changeComposeAdultMark,
+  changeComposeGnFlag,
   uploadCompose,
 } from '@/mastodon/actions/compose';
 import { Button, IconButton } from '@/mastodon/components/button';
@@ -37,15 +37,15 @@ import {
 
 // GHOSTNODE (R5b): the switch exists only for people behind the gate; its wording comes from the server with the meta key
 // (sent only to them), so the public bundle carries no text about it
-const ComposeAdultSwitch: React.FC = () => {
+const ComposeGnSwitch: React.FC = () => {
   const dispatch = useAppDispatch();
   const label = useAppSelector(
     (state) =>
-      state.meta.getIn(['ghostnode_adult', 'switch']) as string | undefined,
+      state.meta.getIn(['gn_meta', 'a']) as string | undefined,
   );
-  const marked = useAppSelector((state) => !!state.compose.get('adult_mark'));
+  const marked = useAppSelector((state) => !!state.compose.get('gn_flag_k'));
   const handleClick = useCallback(() => {
-    dispatch(changeComposeAdultMark());
+    dispatch(changeComposeGnFlag());
   }, [dispatch]);
 
   if (!label) {
@@ -57,7 +57,7 @@ const ComposeAdultSwitch: React.FC = () => {
       size='sm'
       icon={ShieldWarningIcon}
       aria-pressed={marked}
-      className={marked ? classes.adultSwitchOn : undefined}
+      className={marked ? classes.gnSwitchOn : undefined}
       onClick={handleClick}
     >
       {label}
@@ -113,7 +113,7 @@ export const ComposeFooter: React.FC<{ onEmojiPick: OnEmojiPick }> = ({
         />
       </IconButton>
 
-      <ComposeAdultSwitch />
+      <ComposeGnSwitch />
 
       <div className={classes.flexGrowWrap}>
         <span

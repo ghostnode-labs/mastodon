@@ -68,6 +68,15 @@ module Ghostnode
       true
     end
 
+    # the person asking when she passes the gate right now (Account), otherwise nil; used to address media files of marked posts
+    def viewer_account
+      return nil if hidden?
+
+      State.viewer&.call
+    rescue
+      nil
+    end
+
     # run a block with the full set of rows (the caller decides what may leave the system), e.g. the delivery check or moderation
     # of an account that passed the gate on its own
     def internal

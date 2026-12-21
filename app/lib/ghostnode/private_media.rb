@@ -1,0 +1,213 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 GhostNode Labs
+#
+# GhostNode (stage R5c): the media files of marked posts are delivered ONLY through the gate.
+#
+# Variant "move" (chosen): when a post is marked (or created marked) the files of its attachments move from the public storage
+# (public/system, served by the web server) to a private root outside public/ (ENV GHOSTSOZIALS_PRIVATE_MEDIA_ROOT); when it is
+# unmarked they move back. media_attachments.ghostnode_private says where the files lie; the Paperclip path (config/initializers/
+# paperclip.rb) follows that column, so every other piece of Mastodon (processing, deleting, pruning) finds the files at the right place.
+# The move is copy -> flag -> delete the source after the commit (nothing is lost when the transaction rolls back; the copy is
+# removed then). Why not a separate Paperclip path for marked posts only: the mark can change after the upload, a path derived from
+# the mark would point to the wrong place in between.
+#
+# Delivery: Ghostnode::PrivateMediaController answers GET /gn/m/<id>/<file|thumb>/<style>/<exp>/<viewer>/<sig>. The signature is an
+# HMAC-SHA256 over id, kind, style, expiry and the viewer (key: ENV GHOSTSOZIALS_MEDIA_SECRET, else derived from SECRET_KEY_BASE
+# with HKDF), the expiry is at most TTL seconds ahead. The controller asks the gate for that viewer, fresh, fail closed; without it
+# (wrong or expired signature, no gate, panic, website unreachable) the answer is 404. Only then it answers X-Accel-Redirect to an
+# internal web server location (ENV GHOSTSOZIALS_PRIVATE_MEDIA_INTERNAL, default /gn-private) that has the private root as alias.
+# Only file-system storage is supported (not S3 / Swift / Azure): with another storage marking a post that has media fails (422).
+module Ghostnode
+  module PrivateMedia
+    TTL = 300 # seconds a signed address stays valid (the maximum accepted by the check, too)
+    KINDS = { 'f' => :file, 't' => :thumbnail }.freeze
+    SAFE_PATH_RE = %r{\A[A-Za-z0-9._/-]+\z}
+    SIG_RE = /\A[A-Za-z0-9_-]{43}\z/
+    STYLE_RE = /\A[a-z_]{1,16}\z/
+    CONTEXT = 'ghostnode-private-media-v1'
+
+    # the files cannot be moved (storage is not the local file system, or no private root is configured)
+    class Unavailable < Mastodon::ValidationError; end
+
+    module_function
+
+    # --- configuration --------------------------------------------------------------------------
+
+    # absolute private root, never below public/; nil = not configured
+    def root(env = ENV)
+      value = env['GHOSTSOZIALS_PRIVATE_MEDIA_ROOT'].to_s.strip
+      value = Rails.root.join('tmp', 'ghostnode_private_media').to_s if value.empty? && !Rails.env.production?
+      return nil if value.empty? || !value.start_with?('/') || value.include?('..')
+
+      expanded = File.expand_path(value)
+      return nil if expanded == '/' || expanded == Rails.public_path.to_s || expanded.start_with?("#{Rails.public_path}/")
+
+      expanded
+    end
+
+    def internal_prefix(env = ENV)
+      value = env['GHOSTSOZIALS_PRIVATE_MEDIA_INTERNAL'].to_s.strip
+      %r{\A/[A-Za-z0-9_-]{1,64}\z}.match?(value) ? value : '/gn-private'
+    end
+
+    def filesystem?
+      Paperclip::Attachment.default_options[:storage] == :filesystem
+    end
+
+    def available?
+      filesystem? && !root.nil?
+    end
+
+    # --- signing --------------------------------------------------------------------------------
+
+    def secret(env = ENV)
+      explicit = env['GHOSTSOZIALS_MEDIA_SECRET'].to_s
+      return explicit if explicit.length >= 32
+
+      Rails.application.secret_key_base.to_s
+    end
+
+    def key
+      OpenSSL::KDF.hkdf(secret, salt: '', info: CONTEXT, length: 32, hash: 'SHA256')
+    end
+
+    def sign(id, kind, style, exp, viewer)
+      Base64.urlsafe_encode64(OpenSSL::HMAC.digest('SHA256', key, "#{id}|#{kind}|#{style}|#{exp}|#{viewer}"), padding: false)
+    end
+
+    # path of the signed address for the viewer (Account or id); kind 'f' (file) / 't' (thumbnail)
+    def path(media, kind, style, viewer, now: Time.now.to_i)
+      viewer_id = viewer.respond_to?(:id) ? viewer.id : viewer.to_i
+      exp = now + TTL
+      "/gn/m/#{media.id}/#{kind}/#{style}/#{exp}/#{viewer_id}/#{sign(media.id, kind, style, exp, viewer_id)}"
+    end
+
+    def signature_ok?(id, kind, style, exp, viewer, sig, now: Time.now.to_i)
+      return false unless SIG_RE.match?(sig.to_s) && KINDS.key?(kind.to_s) && STYLE_RE.match?(style.to_s)
+
+      exp = exp.to_i
+      return false if exp < now || exp > now + TTL
+
+      ActiveSupport::SecurityUtils.secure_compare(sign(id.to_i, kind, style, exp, viewer.to_i), sig.to_s)
+    rescue
+      false
+    end
+
+    # --- delivery -------------------------------------------------------------------------------
+
+    # the check behind the controller: -> [path below the private root, content type] or nil (404). Never raises.
+    def resolve(id, kind, style, exp, viewer, sig, now: Time.now.to_i)
+      return nil unless signature_ok?(id, kind, style, exp, viewer, sig, now: now)
+
+      account = Account.local.find_by(id: viewer.to_i)
+      return nil unless account && Ghostnode::Gate.adult?(account) # fresh, fail closed (panic, 18+ off, website unreachable ...)
+
+      media = MediaAttachment.find_by(id: id.to_i)
+      return nil unless media&.ghostnode_private? && media.local? && marked_status?(media)
+
+      attachment = media.public_send(KINDS.fetch(kind.to_s))
+      return nil unless attachment.present? && (style.to_s == 'original' || attachment.styles.key?(style.to_sym))
+
+      file = attachment.path(style.to_sym).to_s
+      base = root
+      return nil if base.nil? || !file.start_with?("#{base}/") || !File.file?(file)
+
+      real = File.realpath(file)
+      return nil unless real.start_with?("#{File.realpath(base)}/")
+
+      relative = file.delete_prefix("#{base}/")
+      return nil unless SAFE_PATH_RE.match?(relative) && relative.split('/').none? { |part| part.empty? || part.start_with?('.') }
+
+      [relative, Rack::Mime.mime_type(File.extname(file), 'application/octet-stream')]
+    rescue
+      nil
+    end
+
+    def marked_status?(media)
+      media.status_id.present? && Status.unscoped.where(id: media.status_id, adult_mark: true).exists?
+    end
+
+    # --- moving the files -----------------------------------------------------------------------
+
+    # all paths of an attachment record at the place its flag says: { path => true }
+    def paths(media)
+      %i(file thumbnail).flat_map do |name|
+        attachment = media.public_send(name)
+        next [] unless attachment.present?
+
+        (attachment.styles.keys + [:original]).uniq.filter_map { |style| attachment.path(style).to_s.presence }
+      end.uniq
+    end
+
+    # the files of every attachment of the post lie where the mark says (marked = private). Idempotent.
+    def sync_status(status)
+      want = status.adult_mark? ? true : false
+      MediaAttachment.local.where(status_id: status.id).where.not(ghostnode_private: want).find_each { |media| sync(media, want) }
+    end
+
+    # moves the files of one attachment to the private (want = true) or the public storage and sets the flag
+    def sync(media, want)
+      return if media.ghostnode_private? == want || !media.local?
+      raise Unavailable, 'private media storage not available' unless available?
+
+      from = paths(media)
+      media.ghostnode_private = want
+      to = paths(media)
+      media.ghostnode_private = !want
+      pairs = from.zip(to).select { |source, _| File.file?(source) }
+      copied = []
+      begin
+        pairs.each do |source, target|
+          FileUtils.mkdir_p(File.dirname(target), mode: 0o750)
+          FileUtils.cp(source, target)
+          File.chmod(File.stat(source).mode & 0o7777, target)
+          copied << target
+          raise Unavailable, 'copy incomplete' unless File.size(source) == File.size(target)
+        end
+        media.update_columns(ghostnode_private: want)
+      rescue
+        copied.each { |target| remove_file(target) }
+        media.ghostnode_private = !want
+        raise
+      end
+
+      sources = pairs.map(&:first)
+      transaction = ActiveRecord::Base.current_transaction
+      transaction.after_commit { sources.each { |source| remove_file(source) } }
+      transaction.after_rollback { copied.each { |target| remove_file(target) } }
+    end
+
+    # deletes the file and the directories that became empty (never the storage roots themselves)
+    def remove_file(path)
+      FileUtils.rm_f(path)
+      stop = [root.to_s, File.expand_path(Rails.configuration.x.file_storage_root_path.to_s.sub(':rails_root', Rails.root.to_s))]
+      dir = File.dirname(path)
+      8.times do
+        break if stop.include?(dir) || !Dir.exist?(dir) || !Dir.empty?(dir)
+
+        Dir.rmdir(dir)
+        dir = File.dirname(dir)
+      end
+    rescue SystemCallError
+      nil
+    end
+
+    # attachments whose place does not match the mark of their post (an earlier move failed) - run from the console / a rake task
+    def sweep(limit: 500)
+      moved = 0
+      Status.unscoped.where(id: MediaAttachment.local.where.not(status_id: nil).where(ghostnode_private: false).select(:status_id), adult_mark: true)
+            .limit(limit).find_each do |status|
+        ActiveRecord::Base.transaction { sync_status(status) }
+        moved += 1
+      end
+      Status.unscoped.where(id: MediaAttachment.local.where(ghostnode_private: true).select(:status_id), adult_mark: false)
+            .limit(limit).find_each do |status|
+        ActiveRecord::Base.transaction { sync_status(status) }
+        moved += 1
+      end
+      moved
+    end
+  end
+end

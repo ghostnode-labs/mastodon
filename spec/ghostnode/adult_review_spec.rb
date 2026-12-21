@@ -170,9 +170,9 @@ RSpec.describe 'Ghostnode marked posts: review', :ghostnode, type: :request do
     it 'comes with the initial state only behind the gate' do
       stub_viewer_site(adult_subs: ['42'])
       without_gate = InitialStateSerializer.new(InitialStatePresenter.new(settings: {}, token: nil, current_account: viewer.account)).as_json
-      expect(without_gate[:meta] || without_gate['meta']).to_not have_key(:ghostnode_adult)
+      expect(without_gate[:meta] || without_gate['meta']).to_not have_key(:gn_meta)
       with_gate = InitialStateSerializer.new(InitialStatePresenter.new(settings: {}, token: nil, current_account: author.account)).as_json
-      expect((with_gate[:meta] || with_gate['meta'])[:ghostnode_adult]).to include(:switch, :hint, :report_reason, :report_reason_description)
+      expect((with_gate[:meta] || with_gate['meta'])[:gn_meta]).to include(:a, :b, :c, :d)
     end
   end
 
@@ -189,13 +189,13 @@ RSpec.describe 'Ghostnode marked posts: review', :ghostnode, type: :request do
       stub_viewer_site(adult_subs: ['42'])
       report = Report.new(account: author.account, target_account: Fabricate(:account))
       report.save(validate: false)
-      report.update_columns(category: Report.categories[:ghostnode_unmarked_sensitive])
+      report.update_columns(category: Report.categories[:gn_cat_x])
       spy = instance_double(Redis, publish: 1, exists?: true)
       service = NotifyService.new
       allow(service).to receive(:redis).and_return(spy)
       service.call(viewer.account, :'admin.report', report)
       expect(spy).to have_received(:publish) do |_channel, message|
-        expect(message).to_not include('ghostnode_unmarked_sensitive')
+        expect(message).to_not include('gn_cat_x')
       end
     end
   end

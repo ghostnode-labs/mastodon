@@ -28,6 +28,8 @@ class MediaController < ApplicationController
   end
 
   def verify_permitted_status!
+    return not_found if @media_attachment.ghostnode_private? # GHOSTNODE (R5c): media of marked posts only through the gate address
+
     authorize @media_attachment.status, :show?
   rescue ActiveRecord::RecordNotFound, Mastodon::NotPermittedError
     not_found

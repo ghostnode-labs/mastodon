@@ -38,6 +38,7 @@ class TagsController < ApplicationController
 
   def set_tag
     @tag = Tag.usable.find_normalized!(params[:id])
+    raise ActiveRecord::RecordNotFound unless Ghostnode::AdultTags.open?(@tag) # GHOSTNODE (R5c): a tag that only marked posts use does not exist without the gate
   end
 
   def set_local

@@ -52,11 +52,11 @@ const selectIsFollowersReply = createAppSelector(
 
 // GHOSTNODE (R5b): a question, never a block: sensitive media without the mark (no external service, nothing leaves the browser).
 // The wording comes from the server (meta key, only behind the gate); the result is the text or null.
-const selectAdultHint = createAppSelector(
+const selectGnHint = createAppSelector(
   [
     (state) =>
-      state.meta.getIn(['ghostnode_adult', 'hint']) as string | undefined,
-    (state) => !!state.compose.get('adult_mark'),
+      state.meta.getIn(['gn_meta', 'b']) as string | undefined,
+    (state) => !!state.compose.get('gn_flag_k'),
     (state) => !!state.compose.get('sensitive'),
     selectComposeAttachments,
   ],
@@ -69,7 +69,7 @@ export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
     selectComposeAttachmentsWithoutAlt,
   );
   const replyFollowersHandle = useAppSelector(selectIsFollowersReply);
-  const adultHint = useAppSelector(selectAdultHint);
+  const gnHint = useAppSelector(selectGnHint);
 
   const lang = useAppSelector(
     (state) => state.compose.get('language') as string,
@@ -127,8 +127,8 @@ export const ComposeHints = (props: React.ComponentPropsWithRef<'div'>) => {
     );
   }
 
-  if (adultHint) {
-    messages.push(defaultWrapper(adultHint, 'adult-hint'));
+  if (gnHint) {
+    messages.push(defaultWrapper(gnHint, 'gn-hint'));
   }
 
   if (missingAlt && count === 1) {

@@ -33,7 +33,7 @@ module Ghostnode
     CONNECT_TIMEOUT = 2
     TOTAL_TIMEOUT = 4
     CIRCUIT_SECONDS = 3
-    ACTS_OUT = %w(user.get gate.check state.get perm.check audit.write club.list club.events).freeze
+    ACTS_OUT = %w(user.get gate.check state.get perm.check audit.write club.list club.events report.adult).freeze
     ACTS_IN = %w(user.changed state.changed club.sync ping account.alias).freeze
     FIELDS_USER = %w(active ban name roles perms 2fa deleted sessions).freeze
     FIELDS_STATE = %w(panic maintenance lever).freeze

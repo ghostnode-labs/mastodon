@@ -37,8 +37,8 @@ class InitialStateSerializer < ActiveModel::Serializer
       store[:display_own_posts] = object_account_user.setting_display_own_posts
       store[:show_stats_in_feed] = object_account_user.settings['web.show_stats_in_feed']
       store[:wrapstodon] = wrapstodon
-      ghostnode_adult = Ghostnode::AdultTexts.for(object.current_account) # GHOSTNODE (R5b): key and wording exist only behind the gate
-      store[:ghostnode_adult] = ghostnode_adult if ghostnode_adult
+      gn_meta = Ghostnode::AdultTexts.for(object.current_account) # GHOSTNODE (R5b): key and wording exist only behind the gate
+      store[:gn_meta] = gn_meta if gn_meta
     else
       store[:auto_play_gif] = Setting.auto_play_gif
       store[:display_media] = Setting.display_media

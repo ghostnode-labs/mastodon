@@ -37,7 +37,7 @@ class ActivityPub::CollectionsController < ActivityPub::BaseController
       @items = for_signed_account { preload_collection(@account.pinned_statuses, Status) }
       @items = @items.map { |item| item.distributable? ? item : ActivityPub::TagManager.instance.uri_for(item) }
     when 'tags'
-      @items = for_signed_account { @account.featured_tags }
+      @items = for_signed_account { Ghostnode::AdultTags.featured(@account.featured_tags) } # GHOSTNODE (R5c)
     else
       not_found
     end
