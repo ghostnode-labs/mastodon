@@ -519,8 +519,6 @@ Added files (own code, AGPL-3.0-only):
 | `spec/ghostnode/pixelfed_import_spec.rb` | 2026-12-20 | R6a: Spec import (dry run, idempotence, resume, no delivery, metadata, names, direct messages, albums, follows, protocol) |
 | `spec/ghostnode/pixelfed_alias_spec.rb` | 2026-12-20 | R6a: Spec alias (allowed and forbidden hosts and paths, mapped account only) |
 | `spec/ghostnode/pixelfed_maria_spec.rb` | 2026-12-20 | R6a: Spec real read path against a MariaDB test schema (read-only account) |
-| `db/migrate/20261221130000_add_adult_mark_to_statuses.rb` | 2026-12-21 | Additive column + partial index |
-| `db/migrate/20261221140000_add_adult_mark_to_statuses.rb` | 2026-12-21 | Additive column + partial index |
 | `db/migrate/20261221150000_add_adult_mark_to_statuses.rb` | 2026-12-21 | Additive column + partial index |
 | `app/lib/ghostnode/adult_view.rb` | 2026-12-21 | The one reading check point: request state (Rack middleware starts closed, `Ghostnode::Gate` opens it for a viewer behind the gate), `hidden?`, `filter(relation, viewer)`, `internal { }` |
 | `app/lib/ghostnode/adult_mark.rb` | 2026-12-21 | Prepended to `Status`: default scope, `ghostnode_visible_to(viewer)`, inheritance (boost / reply / quote), gate check on writing, counters / webhooks / FASP / search guards, retraction and publication when the mark changes |
