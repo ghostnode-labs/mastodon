@@ -26,7 +26,7 @@ module Ghostnode
 
       before_validation :ghostnode_apply_mark
       validate :ghostnode_mark_needs_gate, if: -> { local? && adult_mark_changed?(to: true) && !@ghostnode_inherited }
-      after_save :ghostnode_sync_private_media, if: -> { local? && (adult_mark? || saved_change_to_adult_mark?) } # R5c: files of the attachments move to / from the private storage
+      after_save :ghostnode_sync_private_media, if: :local? # R5c: files of the attachments move to / from the private storage (every local save: re-used attachments of a deleted marked post, redraft)
       after_commit :ghostnode_after_mark_change, on: :update, if: -> { saved_change_to_adult_mark? }
     end
 

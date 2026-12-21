@@ -588,3 +588,6 @@ Per-file rows (R5c, one line per changed upstream file):
 | `app/services/fetch_link_card_service.rb` | 2026-12-21 | R5c: no link preview for a marked post |
 | `app/views/admin/reports/index.html.haml` | 2026-12-21 | R5c: count of visible reported posts |
 | `config/initializers/paperclip.rb` | 2026-12-21 | R5c: path lambda, private root for flagged attachments |
+| `app/mailers/user_mailer.rb` | 2026-12-21 | R5c review: the warning mail of a moderation action leaves marked posts out (nothing of a marked post in a mail) |
+| `app/views/admin/accounts/moderation_actions/new.html.haml` | 2026-12-21 | R5c review: count of the reported posts the viewer may see |
+| `app/views/admin/accounts/moderation_actions/preview.html.haml` | 2026-12-21 | R5c review: marked posts not listed without the gate |

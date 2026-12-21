@@ -216,6 +216,24 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
       expect(mail.parts.map(&:content_type).join).to include('text/plain')
     end
 
+    it 'does not thread the neutral mail into the conversation (no In-Reply-To / References, review R5c)' do
+      stub_viewer_site(adult_subs: %w(42 43))
+      mail = NotificationMailer.with(recipient: viewer.account, notification: notification_for(mention_of_marked)).mention
+      mail.message
+      expect(mail['In-Reply-To']).to be_nil
+      expect(mail['References']).to be_nil
+      plain = NotificationMailer.with(recipient: viewer.account, notification: notification_for(mention_of_open)).mention
+      plain.message
+      expect(plain['In-Reply-To']).to be_present
+    end
+
+    it 'leaves marked posts out of the warning mail of a moderation action (review R5c)' do
+      warning = Fabricate(:account_warning, target_account: author.account, status_ids: [marked_post.id.to_s, open_post.id.to_s], text: 'warning')
+      text = mail_text(UserMailer.warning(author, warning))
+      expect(text).to_not include(marker)
+      expect(text).to include('plain visible')
+    end
+
     it 'keeps the normal mail for an unmarked post (counter-check)' do
       mail = NotificationMailer.with(recipient: viewer.account, notification: notification_for(mention_of_open)).mention
       expect(mail_text(mail)).to include('plain visible')

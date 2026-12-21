@@ -100,6 +100,45 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
       expect(Dir.glob("#{private_root}/**/*").select { |f| File.file?(f) }).to be_empty
     end
 
+    it 'answers the author with the new address right after posting and after unmarking (review R5c)' do
+      post '/api/v1/statuses', headers: author_headers, params: { status: 'x', media_ids: [media.id.to_s], gn_flag_k: true, visibility: 'public' }
+      expect(response).to have_http_status(200)
+      attachment = response.parsed_body['media_attachments'].first
+      expect(attachment['url']).to include('/gn/m/')
+      expect(response.body).to_not include('/system/')
+      put "/api/v1/statuses/#{response.parsed_body['id']}", headers: author_headers, params: { status: 'y', media_ids: [media.id.to_s], gn_flag_k: false }
+      expect(response).to have_http_status(200)
+      expect(response.parsed_body['media_attachments'].first['url']).to include('/system/')
+      expect(response.body).to_not include('/gn/m/')
+    end
+
+    it 'moves the attachments of a deleted marked post back when they are posted again unmarked (redraft, review R5c)' do
+      status = post_marked
+      Sidekiq::Testing.inline! { delete "/api/v1/statuses/#{status.id}", headers: author_headers }
+      expect(media.reload.status_id).to be_nil
+      expect(media).to be_ghostnode_private
+      post '/api/v1/statuses', headers: author_headers, params: { status: 'again', media_ids: [media.id.to_s], visibility: 'public' }
+      expect(response).to have_http_status(200)
+      expect(response.parsed_body['media_attachments'].first['url']).to include('/system/')
+      media.reload
+      expect(media).to_not be_ghostnode_private
+      expect(File.file?(media.file.path(:original))).to be true
+      expect(media.file.path(:original)).to_not start_with(private_root)
+    end
+
+    it 'removes files of a flagged attachment that were left in the public storage (review R5c)' do
+      post_marked
+      media.reload
+      media.ghostnode_private = false
+      leftover = media.file.path(:original)
+      media.ghostnode_private = true
+      FileUtils.mkdir_p(File.dirname(leftover))
+      FileUtils.cp(media.file.path(:original), leftover)
+      expect(Ghostnode::PrivateMedia.sweep).to eq 1
+      expect(File.exist?(leftover)).to be false
+      expect(File.file?(media.file.path(:original))).to be true
+    end
+
     it 'sweeps an attachment whose place does not match the mark' do
       status = Fabricate(:status, account: author.account, text: 'x')
       media.update_columns(status_id: status.id)

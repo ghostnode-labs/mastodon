@@ -30,7 +30,8 @@
 
   - if report_id.present?
     .fields-group
-      %p= t('admin.reports.summary.account_action_preamble_html', report: report_id, count: report.status_ids.count, report_path: admin_report_path(report_id))
+      -# GHOSTNODE (R5c): count of the reported posts the viewer may see
+      %p= t('admin.reports.summary.account_action_preamble_html', report: report_id, count: report.ghostnode_status_ids.count, report_path: admin_report_path(report_id))
 
   #data-action-text-box
     = render partial: 'actions_text_box', locals: { account: @target_account, report: report }

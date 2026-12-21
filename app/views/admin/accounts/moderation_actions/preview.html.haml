@@ -45,14 +45,14 @@
               %li
                 %span.strike-card__rules__text= rule.text
 
-      - if @report.status_ids.present? && !@report.status_ids.empty?
+      - if @report.ghostnode_status_ids.present? # GHOSTNODE (R5c): marked posts are not listed without the gate
         %p
           %strong= t('user_mailer.warning.statuses')
 
         .strike-card__statuses-list
           - status_map = @report.statuses.includes(:application, :media_attachments).index_by(&:id)
 
-          - @report.status_ids.each do |status_id|
+          - @report.ghostnode_status_ids.each do |status_id|
             .strike-card__statuses-list__item
               - if (status = status_map[status_id.to_i])
                 .one-liner

@@ -37,6 +37,14 @@ module Ghostnode
 
       private
 
+      # no In-Reply-To / References for a neutral mail: the mail client would sort it into the thread of the conversation and so
+      # tell which conversation the marked post belongs to
+      def thread_by_conversation!
+        return if Ghostnode::NeutralNotice.marked?(@notification)
+
+        super
+      end
+
       def ghostnode_neutral_mail
         text = "#{Ghostnode::NeutralNotice.subject}\n\n#{Ghostnode::NeutralNotice.link}\n"
         mail(subject: Ghostnode::NeutralNotice.subject) do |format|

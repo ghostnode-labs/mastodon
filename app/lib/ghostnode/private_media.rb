@@ -126,7 +126,7 @@ module Ghostnode
     end
 
     def marked_status?(media)
-      media.status_id.present? && Status.unscoped.where(id: media.status_id, adult_mark: true).exists?
+      media.status_id.present? && Status.unscoped.exists?(id: media.status_id, adult_mark: true)
     end
 
     # --- moving the files -----------------------------------------------------------------------
@@ -135,7 +135,7 @@ module Ghostnode
     def paths(media)
       %i(file thumbnail).flat_map do |name|
         attachment = media.public_send(name)
-        next [] unless attachment.present?
+        next [] if attachment.blank?
 
         (attachment.styles.keys + [:original]).uniq.filter_map { |style| attachment.path(style).to_s.presence }
       end.uniq
@@ -145,6 +145,21 @@ module Ghostnode
     def sync_status(status)
       want = status.adult_mark? || false
       MediaAttachment.local.where(status_id: status.id).where.not(ghostnode_private: want).find_each { |media| sync(media, want) }
+      refresh_loaded(status, want)
+    end
+
+    # the attachments the caller already holds in memory (PostStatusService / UpdateStatusService render them right after the
+    # save) take the new place too, without becoming dirty - otherwise the answer to the author would carry the old address
+    def refresh_loaded(status, want)
+      association = status.association(:media_attachments)
+      return unless association.loaded?
+
+      association.target.each do |media|
+        next unless media.local? && media.has_attribute?(:ghostnode_private) && media.ghostnode_private? != want
+
+        media.ghostnode_private = want
+        media.clear_attribute_changes([:ghostnode_private])
+      end
     end
 
     # moves the files of one attachment to the private (want = true) or the public storage and sets the flag
@@ -182,6 +197,7 @@ module Ghostnode
     # deletes the file and the directories that became empty (never the storage roots themselves)
     def remove_file(path)
       FileUtils.rm_f(path)
+      Rails.logger.warn('ghostnode private media: a file could not be removed; Ghostnode::PrivateMedia.sweep retries') if File.exist?(path)
       stop = [root.to_s, File.expand_path(Rails.configuration.x.file_storage_root_path.to_s.sub(':rails_root', Rails.root.to_s))]
       dir = File.dirname(path)
       8.times do
@@ -207,7 +223,23 @@ module Ghostnode
         ActiveRecord::Base.transaction { sync_status(status) }
         moved += 1
       end
-      moved
+      moved + remove_public_leftovers(limit: limit)
+    end
+
+    # files of flagged attachments that are still in the PUBLIC storage (the source could not be deleted after the move: crash
+    # between commit and delete, wrong permissions) - they would be served by the web server without the gate. Deletes them.
+    def remove_public_leftovers(limit: 500)
+      removed = 0
+      MediaAttachment.local.where(ghostnode_private: true).order(id: :desc).limit(limit).each do |media|
+        media.ghostnode_private = false
+        leftovers = paths(media).select { |path| File.file?(path) }
+        media.ghostnode_private = true
+        next if leftovers.empty?
+
+        leftovers.each { |path| remove_file(path) }
+        removed += 1
+      end
+      removed
     end
   end
 end
