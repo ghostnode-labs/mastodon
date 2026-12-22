@@ -329,7 +329,8 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
       expect(body['act']).to eq 'report.adult'
       expect(body['rid']).to eq report.id
       expect(body['cnt']).to eq 1
-      expect(body.keys.sort).to eq %w(act cnt n rid t ts)
+      expect(body.keys.sort).to eq %w(act cnt done n rid t ts)
+      expect(body['done']).to eq 0
       expect(body.to_json).to_not include(marker)
       expect(a_request(:post, site_url).with { |request| Ghostnode::SiteApi.sig_ok?(request.body, request.headers['X-Gn-Sig'], site_key(Ghostnode::SiteApi::CTX_TO_SITE)) }).to have_been_made
     end
@@ -351,6 +352,82 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
       Ghostnode::AdultView.internal { later.update!(adult_mark: true) }
       expect(Ghostnode::AdultReportWorker.jobs.map { |job| job['args'] }).to include([other.id])
       expect(report).to be_present
+    end
+
+    def server_report(ids)
+      Report.create!(account: Account.representative, target_account: author.account, status_ids: ids.map(&:id), category: 'legal', comment: 'server')
+    end
+
+    def notify(report)
+      Ghostnode::AdultReportWorker.new.perform(report.id)
+      requests.last
+    end
+
+    it 'marks a report the server filed itself as urgent, with a count of at least 1' do
+      expect(notify(server_report([marked_post]))).to include('urg' => 1, 'cnt' => 1, 'done' => 0)
+      gone = server_report([open_post])
+      expect(notify(gone)).to include('rid' => gone.id, 'urg' => 1, 'cnt' => 1)
+    end
+
+    it 'does not mark a report of a person as urgent, whatever its category' do
+      report = Report.create!(account: reporter, target_account: author.account, status_ids: [marked_post.id], category: 'legal', comment: 'x')
+      expect(notify(report)).to_not have_key('urg')
+    end
+
+    it 'sends done when a report is resolved or reopened, with the state at the time of sending' do
+      report = make_report([marked_post])
+      notify(report)
+      Ghostnode::AdultReportWorker.jobs.clear
+      expect { report.resolve!(reporter) }.to change(Ghostnode::AdultReportWorker.jobs, :size).by(1)
+      expect(notify(report)).to include('done' => 1, 'cnt' => 1)
+      expect { report.unresolve! }.to change(Ghostnode::AdultReportWorker.jobs, :size).by(1)
+      expect(notify(report)).to include('done' => 0)
+      expect { report.assign_to_self!(reporter) }.to_not change(Ghostnode::AdultReportWorker.jobs, :size)
+    end
+
+    it 'sends a count of 0 for a resolved report the website knows, and nothing for one it never heard of' do
+      report = make_report([marked_post])
+      notify(report)
+      marked_post.update_columns(adult_mark: false)
+      report.resolve!(reporter)
+      expect(notify(report)).to include('done' => 1, 'cnt' => 0)
+      other = make_report([open_post])
+      other.resolve!(reporter)
+      requests.clear
+      notify(other)
+      expect(requests).to be_empty
+    end
+
+    it 'queues once more when the report was resolved while the notice was on its way' do
+      report = make_report([marked_post])
+      stub_site do |act, _body|
+        Report.where(id: report.id).update_all(action_taken_at: Time.now.utc)
+        { 'ok' => true, 'act' => act }
+      end
+      Ghostnode::AdultReportWorker.jobs.clear
+      Ghostnode::AdultReportWorker.new.perform(report.id)
+      expect(Ghostnode::AdultReportWorker.jobs.pluck('args')).to eq [[report.id]]
+    end
+
+    it 'repeats once without the new fields for an older website' do
+      report = server_report([marked_post])
+      stub_site do |_act, body|
+        requests << body
+        body.key?('done') || body.key?('urg') ? [400, { 'ok' => false, 'error' => 'bad_payload' }] : { 'ok' => true }
+      end
+      Ghostnode::AdultReportWorker.new.perform(report.id)
+      expect(requests.size).to eq 2
+      expect(requests.last.keys.sort).to eq %w(act cnt n rid t ts)
+    end
+
+    it 'raises for any other refusal without repeating' do
+      report = make_report([marked_post])
+      stub_site do |_act, body|
+        requests << body
+        [429, { 'ok' => false, 'error' => 'rate_limited' }]
+      end
+      expect { Ghostnode::AdultReportWorker.new.perform(report.id) }.to raise_error(Ghostnode::SiteApi::Rejected)
+      expect(requests.size).to eq 1
     end
 
     it 'retries while the website is unreachable (the worker raises)' do
