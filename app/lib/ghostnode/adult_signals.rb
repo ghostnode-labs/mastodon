@@ -33,7 +33,7 @@ module Ghostnode
       '(?<![\p{L}\p{N}.,])\+ ?18(?![\p{L}\p{N}]| ?°)',
       "#{B}(?:18[ -]?plus|over ?18s?|[üÜ]18|fsk[ -]?18|r[ -]?18g?)#{E}",
       "#{B}(?:hentai|lewds?|smut)#{E}",
-      '(?:成人向け|18禁|アダルト)',
+      '(?:成人向け|18禁|アダルト(?!チルド))',
     ].map { |pattern| Regexp.new(pattern) }.freeze
 
     # a match right after one of these does not count ("no NSFW", "non-porn") ...
@@ -81,7 +81,7 @@ module Ghostnode
 
       Ghostnode::MinorLimit.hit?(
         hashtags: hashtags(object), warnings: summaries(object), texts: texts(object),
-        adult: incoming?(object, account), sensitive: object['sensitive'] == true
+        adult: incoming?(object, account), sensitive: object['sensitive'] == true, media: [object['attachment']].flatten.grep(Hash).any?
       )
     end
 

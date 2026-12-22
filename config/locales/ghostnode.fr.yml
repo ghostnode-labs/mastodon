@@ -13,12 +13,20 @@ fr:
       confirm_release: "Vraiment publier à nouveau ce message ?"
       delete: "Supprimer définitivement"
       release: "Publier à nouveau"
+      removed_note: "Supprimé, car une limite fixe a été dépassée. Adresse de l’original : %{address}"
       report_comment: "Urgent : merci de vérifier. Le message est masqué jusqu’à la décision."
       waiting: "Le message %{id} est masqué et attend une décision."
     locked_option: "Disponible uniquement avec un âge confirmé"
     neutral_notice:
       report_elsewhere: "Ce signalement est traité sur le site web."
       subject: "Il y a une nouvelle notification"
+    post_notice:
+      held_body: "Ton message du %{date} est en cours de vérification par la modération et reste masqué jusqu’à la décision. Tu n’as rien à faire."
+      held_subject: "Ton message est en cours de vérification"
+      quote_hidden_body: "Ton message du %{date} cite un message qui n’est plus disponible pour tous. C’est pourquoi ton message n’est plus visible par tous non plus. Tu peux le publier à nouveau sans la citation à tout moment."
+      quote_hidden_subject: "Ton message n’est plus visible par tous"
+      released_body: "Ton message du %{date} a été vérifié et est de nouveau visible."
+      released_subject: "Ton message est de nouveau visible"
   user_mailer:
     warning:
       categories:

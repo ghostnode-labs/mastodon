@@ -40,7 +40,7 @@ module Ghostnode
           next unless Status.unscoped.exists?(id: quoted_status_id, adult_mark: true)
 
           quoting = Status.unscoped.find_by(id: status_id, adult_mark: false)
-          Ghostnode::AdultMark.apply!(quoting) if quoting
+          Ghostnode::AdultMark.apply!(quoting, own: quoting.account_id == quoted_account_id) if quoting
         end
       end
     end

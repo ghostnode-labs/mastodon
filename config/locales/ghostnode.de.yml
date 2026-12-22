@@ -13,12 +13,20 @@ de:
       confirm_release: "Diesen Beitrag wirklich freigeben?"
       delete: "Endgültig löschen"
       release: "Freigeben"
+      removed_note: "Entfernt, weil eine feste Grenze überschritten war. Adresse des Originals: %{address}"
       report_comment: "Dringend: Bitte prüfen. Der Beitrag ist bis zur Entscheidung verborgen."
       waiting: "Beitrag %{id} ist verborgen und wartet auf eine Entscheidung."
     locked_option: "Nur mit bestätigtem Alter verfügbar"
     neutral_notice:
       report_elsewhere: "Dieser Bericht wird auf der Webseite bearbeitet."
       subject: "Es gibt eine neue Benachrichtigung"
+    post_notice:
+      held_body: "Dein Beitrag vom %{date} wird gerade von der Moderation geprüft und ist bis zur Entscheidung nicht sichtbar. Du musst nichts tun."
+      held_subject: "Dein Beitrag wird geprüft"
+      quote_hidden_body: "Dein Beitrag vom %{date} zitiert einen Beitrag, der nicht mehr allgemein verfügbar ist. Deshalb ist auch dein Beitrag nicht mehr allgemein sichtbar. Ohne das Zitat kannst du ihn jederzeit neu veröffentlichen."
+      quote_hidden_subject: "Dein Beitrag ist nicht mehr allgemein sichtbar"
+      released_body: "Dein Beitrag vom %{date} wurde geprüft und ist wieder sichtbar."
+      released_subject: "Dein Beitrag ist wieder sichtbar"
     roles:
       managed_hint: Rechte kommen aus der GhostNode-Zentrale.
     server_stages:

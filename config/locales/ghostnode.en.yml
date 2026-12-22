@@ -13,12 +13,20 @@ en:
       confirm_release: "Really release this post?"
       delete: "Delete for good"
       release: "Release"
+      removed_note: "Removed because it crossed a fixed limit. Address of the original: %{address}"
       report_comment: "Urgent: please check. The post is hidden until a decision."
       waiting: "Post %{id} is hidden and waits for a decision."
     locked_option: "Only available with a confirmed age"
     neutral_notice:
       report_elsewhere: "This report is handled on the website."
       subject: "There is a new notification"
+    post_notice:
+      held_body: "Your post from %{date} is being checked by the moderators and is hidden until they decide. You do not need to do anything."
+      held_subject: "Your post is being checked"
+      quote_hidden_body: "Your post from %{date} quotes a post that is no longer generally available. That is why your post is no longer generally visible either. You can publish it again without the quote at any time."
+      quote_hidden_subject: "Your post is no longer generally visible"
+      released_body: "Your post from %{date} was checked and is visible again."
+      released_subject: "Your post is visible again"
     roles:
       managed_hint: Rights come from the GhostNode centre.
     server_stages:

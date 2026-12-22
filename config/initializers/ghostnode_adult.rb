@@ -26,4 +26,6 @@ Rails.application.config.to_prepare do
   FetchRemoteStatusService.prepend(Ghostnode::AdultCopies::Resolving) unless FetchRemoteStatusService <= Ghostnode::AdultCopies::Resolving
   MediaAttachment.include(Ghostnode::AdultCopies::Files) unless MediaAttachment <= Ghostnode::AdultCopies::Files
   User.prepend(Ghostnode::ReadingSettings) unless User <= Ghostnode::ReadingSettings
+  # R5e: the 30-day clean-up of hidden posts leaves out the ones that wait for a decision
+  Scheduler::UserCleanupScheduler.prepend(Ghostnode::MinorHold::KeepHeld) unless Scheduler::UserCleanupScheduler <= Ghostnode::MinorHold::KeepHeld
 end

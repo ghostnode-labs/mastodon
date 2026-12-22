@@ -64,7 +64,7 @@ module Ghostnode
     def check_local(status)
       return if status.deleted_at.present?
 
-      if Ghostnode::MinorHold.hit?(status)
+      if Ghostnode::MinorHold.hit?(status) && !Ghostnode::MinorHold.reported?(status.id) # reported and visible = released
         Ghostnode::MinorHold.hold!(status)
       elsif status.adult_mark?
         Ghostnode::PrivateMedia.sync_status(status)

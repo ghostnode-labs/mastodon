@@ -13,12 +13,20 @@ ja:
       confirm_release: "この投稿を公開に戻しますか？"
       delete: "完全に削除"
       release: "公開に戻す"
+      removed_note: "固定の制限を超えたため削除しました。元の投稿のアドレス: %{address}"
       report_comment: "至急ご確認ください。判断されるまで投稿は非表示です。"
       waiting: "投稿 %{id} は非表示で、判断を待っています。"
     locked_option: "年齢確認済みの場合のみ利用できます"
     neutral_notice:
       report_elsewhere: "この報告はウェブサイトで処理されます。"
       subject: "新しい通知があります"
+    post_notice:
+      held_body: "%{date}の投稿は現在モデレーターが確認中です。判断されるまで表示されません。特に何もする必要はありません。"
+      held_subject: "投稿を確認しています"
+      quote_hidden_body: "%{date}の投稿は、一般に公開されなくなった投稿を引用しています。そのため、あなたの投稿も一般には表示されません。引用なしでいつでも再投稿できます。"
+      quote_hidden_subject: "投稿は一般に表示されなくなりました"
+      released_body: "%{date}の投稿は確認が終わり、再び表示されています。"
+      released_subject: "投稿が再び表示されます"
   user_mailer:
     warning:
       categories:

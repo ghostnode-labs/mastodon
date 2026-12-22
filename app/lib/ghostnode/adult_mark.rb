@@ -10,7 +10,10 @@
 #   * a marked post is at least "sensitive"; boosts, replies and quotes of a marked post carry the mark (nothing of a marked post
 #     reaches the general area through a copy of it);
 #   * counters, trends, activity, webhooks and search do not see marked posts;
-#   * marking an already federated post retracts it from the remote servers (Delete), unmarking publishes it normally.
+#   * marking an already federated post retracts it from the remote servers (Delete), unmarking publishes it normally;
+#   * a mark that arrives later (R5e) must not be a tool against other people: stored replies of OTHER local people stay as they are
+#     (they show nothing of the marked post), and a local quote of a post of somebody else is hidden here (it shows the quoted post)
+#     but never deleted on other servers, which could not be undone; its author is told.
 module Ghostnode
   module AdultMark
     extend ActiveSupport::Concern
@@ -47,14 +50,16 @@ module Ghostnode
 
       # GHOSTNODE (R5e): marks a stored post by the system (signal of another server, quote of a marked post, sweep). No
       # validation, no edit, no delivery; the same follow-up as a mark set by the author. Never takes a mark away.
-      def apply!(status)
+      # own: false = the post follows the mark of somebody else's post: hidden here, not deleted elsewhere, the author is told
+      def apply!(status, own: true)
         return if status.adult_mark?
 
         Status.transaction do
           status.update_columns(adult_mark: true, sensitive: true, updated_at: Time.now.utc)
           Ghostnode::PrivateMedia.sync_status(status)
         end
-        status.send(:ghostnode_after_mark_change)
+        status.send(:ghostnode_after_mark_change, retract: own)
+        Ghostnode::MinorHold.tell_author(status, :quote_hidden) if status.local? && !own
       end
 
       # Delete / Undo to the remote servers for a post that is being marked after it was published. Goes through the delivery
@@ -93,11 +98,11 @@ module Ghostnode
 
     private
 
-    # GHOSTNODE (R5e): a local post is checked when it is written or its words change (not on every other save, so that a
-    # released post stays released)
+    # GHOSTNODE (R5e): a local post is checked when it is written or edited (edited_at: also the poll, the mark, the pictures), not on
+    # every other save, so that a released post stays released
     def ghostnode_hold_check?
       local? && deleted_at.nil? && reblog_of_id.nil? &&
-        (new_record? || will_save_change_to_text? || will_save_change_to_spoiler_text? || will_save_change_to_ordered_media_attachment_ids?)
+        (new_record? || will_save_change_to_text? || will_save_change_to_spoiler_text? || will_save_change_to_ordered_media_attachment_ids? || will_save_change_to_edited_at?)
     end
 
     # hidden for everybody and marked in the same save: nothing ever distributes it. An edit is hidden right after the commit
@@ -105,6 +110,7 @@ module Ghostnode
     def ghostnode_hold_local
       return unless Ghostnode::AdultView.internal { Ghostnode::MinorHold.hit?(self) }
 
+      @ghostnode_marked_before = adult_mark
       self.adult_mark = true
       self.sensitive = true
       self.deleted_at = Time.now.utc if new_record?
@@ -115,7 +121,7 @@ module Ghostnode
     def ghostnode_finish_hold
       @ghostnode_held = false
       update_columns(deleted_at: Time.now.utc) if deleted_at.nil?
-      Ghostnode::MinorHoldWorker.perform_async(id)
+      Ghostnode::MinorHold.queue(self, marked: @ghostnode_marked_before)
     end
 
     # a copy that is marked is not counted, not announced to webhooks and does not count as activity
@@ -164,12 +170,20 @@ module Ghostnode
     # the mark of the copy follows the original (boost, quote), a reply to a marked post is marked; marked = at least sensitive
     def ghostnode_apply_mark
       # R5e: looked up unrestricted, a hidden original must still pass its mark on
-      source = Ghostnode::AdultView.internal { [reblog, quote&.quoted_status, thread].compact.find(&:adult_mark) }
+      source = Ghostnode::AdultView.internal { ghostnode_mark_sources.compact.find(&:adult_mark) }
       if source && !adult_mark
         self.adult_mark = true
         @ghostnode_inherited = true
       end
       self.sensitive = true if adult_mark
+    end
+
+    # A stored local post that is not marked does not take over a mark that somebody else's post got later (see the head of this file).
+    def ghostnode_mark_sources
+      sources = [reblog, quote&.quoted_status, thread]
+      return sources if new_record? || !local? || adult_mark_in_database
+
+      [reblog, *sources.drop(1).compact.select { |source| source.account_id == account_id }]
     end
 
     # the optional discovery providers (FASP) got the address when the post was published: tell them it is gone (address only)
@@ -184,19 +198,19 @@ module Ghostnode
     end
 
     # after the flag changed (UpdateStatusService): counters, boosts, retraction / publication
-    def ghostnode_after_mark_change
+    def ghostnode_after_mark_change(retract: true)
       Ghostnode::AdultView.internal do
         if adult_mark
           account&.decrement_count!(:statuses_count) unless direct_visibility?
           thread&.decrement_count!(:replies_count) if in_reply_to_id.present? && distributable?
-          Ghostnode::AdultMark.retract(self)
+          Ghostnode::AdultMark.retract(self) if retract
           Ghostnode::AdultReports.status_marked(self)
-          Ghostnode::AdultRepliesWorker.perform_async(id) # R5e: stored replies inherit the mark too
+          Ghostnode::AdultRepliesWorker.perform_async(id) # R5e: stored replies inherit the mark too (not those of other local people)
           Ghostnode::AdultStreamWorker.perform_async(id) # R5e: open pages of people without the gate drop it
           PreviewCardsStatus.where(status_id: id).delete_all
-          ghostnode_retract_from_fasp
+          ghostnode_retract_from_fasp if retract
           reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }
-          Status.unscoped.where(id: Quote.where(quoted_status_id: id).select(:status_id), adult_mark: false).find_each { |quoting| Ghostnode::AdultMark.apply!(quoting) } # R5e
+          Status.unscoped.where(id: Quote.where(quoted_status_id: id).select(:status_id), adult_mark: false).find_each { |quoting| Ghostnode::AdultMark.apply!(quoting, own: quoting.account_id == account_id) } # R5e
         else
           account&.increment_count!(:statuses_count, status_created_at: created_at) unless direct_visibility?
           thread&.increment_count!(:replies_count) if in_reply_to_id.present? && distributable?

@@ -631,3 +631,9 @@ Follow-up R5e (2026-12-22), hard limit and late marks. New own files: `app/lib/g
 | --- | --- | --- |
 | `app/views/admin/reports/show.html.haml` | 2026-12-22 | R5e: decision buttons for held posts (only for report rights with the gate) |
 
+Review R5e (2026-12-22): no further upstream file changed. New own file: `app/mailers/ghostnode/post_notice_mailer.rb` (neutral mails to
+the author). `minor_limit.rb`: news, law, rules and prevention are no hit, names and other words excluded; `minor_hold.rb`: release gives
+the post back as it was, decided posts are not held again, reports of removed copies keep the address of the original, and
+`Ghostnode::MinorHold::KeepHeld` is prepended to `Scheduler::UserCleanupScheduler` (same loop, without posts that wait for a decision -
+compare it when upstream changes `clean_discarded_statuses!`). `adult_mark.rb`, `adult_replies_worker.rb`: a late mark does not touch
+replies of other local people and never deletes their quotes on other servers.
