@@ -22,7 +22,7 @@ and the owner rule "no Mastodon/Pixelfed logos, mascots, names or emoji sets in 
 
 | What | Files / places | Replace with |
 | --- | --- | --- |
-| Logo (symbol, wordmark) | `app/javascript/images/logo.svg`, `logo-symbol-icon.svg`, `logo-symbol-wordmark.svg`, `app-icon.svg`; inline SVG in `app/javascript/mastodon/components/logo.tsx`; `lib/assets/wordmark.{dark,light}.png` (+ `.css`) | GhostSocials logo (GhostNode look) |
+| Logo (symbol, wordmark) | `app/javascript/images/logo.svg`, `logo-symbol-icon.svg`, `logo-symbol-wordmark.svg`, `app-icon.svg`; inline SVG in `app/javascript/mastodon/components/logo.tsx`; `lib/assets/wordmark.{dark,light}.png` (+ `.css`) | Wolf head logo (owner, 2026-12-22; source `app/javascript/ghostnode/brand/wolf-original.png`) |
 | App / browser icons | `app/javascript/icons/*` (android-chrome, apple-touch-icon, favicon), `app/helpers/branding_helper.rb`, `lib/tasks/branding.rake`, PWA manifest | GhostSocials icons (admin "Branding" uploads can override, but the defaults must be ours too) |
 | Web push icons | `public/badge.png`, `public/web-push-icon_{expand,favourite,reblog}.png`, `app/javascript/mastodon/service_worker/web_push_notifications.js` | own icons |
 | Mascot / elephant illustrations | `app/javascript/images/elephant_ui*.svg` (empty states, modals, `components/empty_state`, `regeneration_indicator`, `multi_column_placeholder`, `modal_placeholder`), `friends-cropped.png`, `anniversary.svg`, `public/oops.gif`, `public/oops.png` (error page), `public/loading.gif`, `public/loading.png` | own illustrations or none |
@@ -41,7 +41,7 @@ Material Symbols and the fonts (third-party licences, see `REUSE.toml`).
 
 ## Status after stage R3, first slice (2026-12-20)
 
-Done (placeholders are own art, generator `app/javascript/ghostnode/brand/build_assets.mjs`):
+Done (since 2026-12-22 with the wolf head logo, generators `app/javascript/ghostnode/brand/build_*.mjs`):
 logo, symbol, wordmark and app icon SVGs; all browser/app icons (`app/javascript/icons/*`); notification badge and web push icons;
 the six elephant illustrations (now a neutral ghost); default avatar `missing.png`; error and loading pictures (`oops.*`, `loading.*`,
 `public/500.html`); Open Graph preview image; notification sound `boop.*` (own synthesized tone); sidebar header ("powered by Mastodon"

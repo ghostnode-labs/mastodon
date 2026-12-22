@@ -1,29 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) GhostNode Labs
 //
-// GhostNode: placeholder art for the e-mails (stage R3): header/footer logo, header backgrounds, welcome
-// wave and the four welcome illustrations, replacing the Mastodon logo and the app screenshots.
-// Own drawing (same ghost symbol as build_assets.mjs). Run from the repository root:
+// GhostNode: art for the e-mails (stage R3): header/footer logo, header backgrounds, welcome wave and the four
+// welcome illustrations, with the wolf head logo (wolf-original.png, see wolf.mjs). Run from the repository root:
 //   node app/javascript/ghostnode/brand/build_mailer_assets.mjs
 // The tile-style heading icons (mailer-new/heading, welcome-icons) are based on Tabler icons (MIT) and are kept.
 /* eslint-disable import/no-extraneous-dependencies, no-undef, no-console */
 import { chromium } from 'playwright';
 
+import { loadWolf } from './wolf.mjs';
+
 const CYAN = '#38d5e6';
-const GOLD = '#f3c262';
-const INK = '#040609';
 const SURFACE = '#0b121b';
 const DEEP = '#0e3439';
 const SOFT = '#eaf6f9';
 const dir = 'app/javascript/images/mailer-new/';
-
-const ghost = (body = CYAN, eyes = INK, node = GOLD) =>
-  `<path d="M32 6C20.4 6 11 15.4 11 27v27l6-5 7 6 8-6 8 6 7-6 6 5V27C53 15.4 43.6 6 32 6Z" fill="${body}" stroke="${body}" stroke-width="2" stroke-linejoin="round"/>` +
-  `<circle cx="24" cy="28" r="4" fill="${eyes}"/><circle cx="40" cy="28" r="4" fill="${eyes}"/>` +
-  `<path d="M54 10l-9 8" stroke="${node}" stroke-width="2.5" stroke-linecap="round"/>` +
-  `<circle cx="55" cy="9" r="5" fill="${node}"/>`;
-const sym = (size) =>
-  `<svg style="flex:none" xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">${ghost()}</svg>`;
 
 const shot = async (browser, w, h, html, path, transparent) => {
   const p = await browser.newPage({ viewport: { width: w, height: h } });
@@ -38,13 +29,19 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || undefined,
   args: ['--no-sandbox'],
 });
+const wolf = await loadWolf(browser);
+const pictures = new Map();
+for (const size of [64, 68, 72, 76, 90, 210])
+  pictures.set(size, await wolf.png(size));
+const sym = (size) =>
+  `<img style="flex:none" src="${pictures.get(size)}" width="${size}" height="${size}" alt="">`;
 
 // header logo (shown at 157x40 on the dark header), footer logo (shown at 44x44)
 await shot(
   browser,
   314,
   80,
-  `<div style="width:314px;height:80px;display:flex;align-items:center;gap:14px">${sym(72)}<div style="font-size:46px;font-weight:800;color:#e2e8f0;line-height:1">Ghost<span style="color:${CYAN}">Sozial</span></div></div>`,
+  `<div style="width:314px;height:80px;display:flex;align-items:center;gap:12px">${sym(76)}<div style="font-size:34px;font-weight:800;color:#e2e8f0;line-height:1">Ghost<span style="color:${CYAN}">Socials</span></div></div>`,
   `${dir}common/logo-header.png`,
   true,
 );
@@ -52,7 +49,7 @@ await shot(
   browser,
   88,
   88,
-  `<div style="width:88px;height:88px;background:${SURFACE};display:grid;place-items:center;border-radius:0">${sym(64)}</div>`,
+  `<div style="width:88px;height:88px;background:${SURFACE};display:grid;place-items:center;border-radius:0">${sym(68)}</div>`,
   `${dir}common/logo-footer.png`,
   false,
 );
@@ -115,7 +112,7 @@ for (const [name, glyph] of Object.entries(emblem))
     browser,
     480,
     460,
-    `<div style="width:480px;height:460px;display:grid;place-items:center"><div style="position:relative;width:360px;height:340px;background:${SOFT};border:2px solid #c9e3ea;border-radius:36px;display:grid;place-items:center"><div style="transform:translateY(-8px)">${sym(190)}</div><svg style="position:absolute;right:28px;bottom:26px" xmlns="http://www.w3.org/2000/svg" width="84" height="84" viewBox="0 0 24 24">${glyph}</svg></div></div>`,
+    `<div style="width:480px;height:460px;display:grid;place-items:center"><div style="position:relative;width:360px;height:340px;background:${SOFT};border:2px solid #c9e3ea;border-radius:36px;display:grid;place-items:center"><div style="transform:translateY(-8px)">${sym(210)}</div><svg style="position:absolute;right:28px;bottom:26px" xmlns="http://www.w3.org/2000/svg" width="84" height="84" viewBox="0 0 24 24">${glyph}</svg></div></div>`,
     `${dir}welcome/feature_${name}.png`,
     true,
   );
@@ -133,7 +130,7 @@ await shot(
   browser,
   403,
   102,
-  `<div style="width:403px;height:102px;display:flex;align-items:center;gap:14px">${sym(90)}<div style="font-size:58px;font-weight:800;color:#0b121b;line-height:1">Ghost<span style="color:#07688a">Sozial</span></div></div>`,
+  `<div style="width:403px;height:102px;display:flex;align-items:center;gap:12px">${sym(90)}<div style="font-size:41px;font-weight:800;color:#0b121b;line-height:1">Ghost<span style="color:#07688a">Socials</span></div></div>`,
   'app/javascript/images/mailer/wordmark.png',
   true,
 );
@@ -146,7 +143,7 @@ for (const [variant, ink, accent] of [
     browser,
     403,
     102,
-    `<div style="width:403px;height:102px;display:flex;align-items:center;gap:14px">${sym(90)}<div style="font-size:58px;font-weight:800;color:${ink};line-height:1">Ghost<span style="color:${accent}">Sozial</span></div></div>`,
+    `<div style="width:403px;height:102px;display:flex;align-items:center;gap:12px">${sym(90)}<div style="font-size:41px;font-weight:800;color:${ink};line-height:1">Ghost<span style="color:${accent}">Socials</span></div></div>`,
     `lib/assets/wordmark.${variant}.png`,
     true,
   );

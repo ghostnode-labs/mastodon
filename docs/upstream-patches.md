@@ -277,11 +277,11 @@ Full width between the sidebars, 4-column masonry, own GhostNode placeholder art
 | `app/javascript/icons/favicon-16x16.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
 | `app/javascript/icons/favicon-32x32.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
 | `app/javascript/icons/favicon-48x48.png` | 2026-12-20 | R3: icon replaced by the GhostNode symbol (own art, generated) |
-| `app/javascript/images/logo.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
-| `app/javascript/images/logo-symbol-icon.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
-| `app/javascript/images/logo-symbol-wordmark.svg` | 2026-12-20 | R3: Replaced by symbol + "GhostSozial" |
-| `app/javascript/images/app-icon.svg` | 2026-12-20 | R3: Replaced by the GhostNode symbol |
-| `app/javascript/images/elephant_ui.svg` | 2026-12-20 | R3: Mascot replaced by a neutral ghost illustration (same size) |
+| `app/javascript/images/logo.svg` | 2026-12-22 | R3: Replaced by the logo; 2026-12-22: wolf head (embedded PNG) |
+| `app/javascript/images/logo-symbol-icon.svg` | 2026-12-22 | R3: Replaced by the logo; 2026-12-22: wolf head (embedded PNG) |
+| `app/javascript/images/logo-symbol-wordmark.svg` | 2026-12-22 | R3: Replaced by symbol + name; 2026-12-22: wolf head + "GhostSocials" |
+| `app/javascript/images/app-icon.svg` | 2026-12-22 | R3: Replaced by the logo; 2026-12-22: wolf head on dark, maskable safe zone |
+| `app/javascript/images/elephant_ui.svg` | 2026-12-20 | R3: Mascot replaced (same size); 2026-12-22: wolf head |
 | `app/javascript/images/elephant_ui_conversation.svg` | 2026-12-20 | R3: same |
 | `app/javascript/images/elephant_ui_disappointed.svg` | 2026-12-20 | R3: same |
 | `app/javascript/images/elephant_ui_greeting.svg` | 2026-12-20 | R3: same |
@@ -305,7 +305,7 @@ Full width between the sidebars, 4-column masonry, own GhostNode placeholder art
 | `app/javascript/ghostnode/layout/index.ts` | 2026-12-20 | R3: Entry point of the layout code |
 | `app/javascript/ghostnode/components/version_line.tsx` | 2026-12-20 | R3: Footer version line component |
 | `app/javascript/ghostnode/components/version_line.test.tsx` | 2026-12-20 | R3: Test for the version line |
-| `app/javascript/ghostnode/brand/build_assets.mjs` | 2026-12-20 | R3: Generator of the placeholder art (SVG/PNG, own drawing) |
+| `app/javascript/ghostnode/brand/build_assets.mjs` | 2026-12-20 | R3: Generator of the logo art (SVG/PNG); 2026-12-22: from the wolf head source (`wolf.mjs`) |
 | `app/javascript/styles/ghostnode/_layout.scss` | 2026-12-20 | R3: Full-width layout: 4-column grid (2 narrow, 1 phone), cards s/m/l/xl, media tiles, dialogs between the sidebars |
 | `spec/ghostnode/version_spec.rb` | 2026-12-20 | R3: Spec for the product version and the initial state field |
 | `spec/requests/api/v1/instance_spec.rb` | 2026-12-20 | R3: Spec follows the new default `site_title` GhostSozial |
@@ -343,7 +343,7 @@ Full width between the sidebars, 4-column masonry, own GhostNode placeholder art
 | `lib/assets/wordmark.light.png` | 2026-12-20 | R3: same |
 | `app/javascript/images/mailer-new/store-icons/btn-app-store.png` | 2026-12-20 | R3: Deleted (store button of the Mastodon apps) |
 | `app/javascript/images/mailer-new/store-icons/btn-google-play.png` | 2026-12-20 | R3: Deleted (store button of the Mastodon apps) |
-| `app/javascript/ghostnode/brand/build_mailer_assets.mjs` | 2026-12-20 | R3: Generator of the mail and wordmark art (own drawing) |
+| `app/javascript/ghostnode/brand/build_mailer_assets.mjs` | 2026-12-20 | R3: Generator of the mail and wordmark art; 2026-12-22: wolf head, "GhostSocials" |
 | `app/javascript/ghostnode/components/about_notice.tsx` | 2026-12-20 | R3: About page texts (based-on notice, source link, Twemoji attribution) |
 | `app/javascript/ghostnode/components/aside.tsx` | 2026-12-20 | R3: Optional right sidebar (trends, latest notifications) and its show/hide setting |
 | `app/javascript/ghostnode/components/aside.test.ts` | 2026-12-20 | R3: Test for the sidebar default and the user setting |
@@ -645,3 +645,22 @@ website has not confirmed yet).
 | File | Date | What / why |
 | --- | --- | --- |
 | `config/sidekiq.yml` | 2026-12-22 | scheduler entry `ghostnode_adult_report_catchup` (report notices the website has not confirmed) |
+
+## Wolf head logo (owner decision, 2026-12-22)
+
+The wolf head is always the logo of GhostSocials. The art is written by `app/javascript/ghostnode/brand/build_assets.mjs` and
+`build_mailer_assets.mjs` (icons, SVG logos, mail pictures, preview, badge, error/loading pictures, empty states); only the default
+avatar of users stays the neutral ghost. Logos uploaded by the server operator (site uploads) still take precedence.
+
+Changed upstream files:
+
+| File | Date | Change |
+| --- | --- | --- |
+| `app/views/layouts/application.html.haml` | 2026-12-22 | Safari `mask-icon` link removed (needs a one-colour SVG; Safari uses the favicon instead) |
+
+Added files (artwork supplied by the project owner; the script is own code, AGPL-3.0-only):
+
+| File | Date | Change |
+| --- | --- | --- |
+| `app/javascript/ghostnode/brand/wolf-original.png` | 2026-12-22 | Source picture of the logo (unchanged original) |
+| `app/javascript/ghostnode/brand/wolf.mjs` | 2026-12-22 | Removes faint alpha specks, crops and scales the source |

@@ -1,62 +1,79 @@
-// SPDX-License-Identifier: AGPL-3.0-only
-// Copyright (C) GhostNode Labs
-//
-// GhostNode: generates the neutral GhostNode placeholder art that replaces the Mastodon logos, mascot,
-// icons and preview image (stage R3, list: docs/branding.md and docs/upstream-patches.md).
-// Own drawing (simple geometric ghost + node dot), no third-party art. Run from the repository root:
+// GhostNode: generates the logos, icons, illustrations and preview image (stage R3, list: docs/branding.md and
+// docs/upstream-patches.md) from the wolf head logo (wolf-original.png, see wolf.mjs). Only the default avatar of
+// users without a picture stays a neutral ghost, so that such accounts do not look like the service itself.
+// Run from the repository root (needs ImageMagick `convert` for the two still GIFs; CHROME_BIN can point to Chrome):
 //   node app/javascript/ghostnode/brand/build_assets.mjs
-// SVG files are written directly; PNG/GIF files are rendered with headless Chrome through Playwright
-// (a dev dependency already in package.json), so no extra tools are needed.
+// SVG files embed a small PNG or WebP (allowed by the content security policy: img-src data:); PNG files are rendered with
+// headless Chrome through Playwright (a dev dependency already in package.json).
 /* eslint-disable import/no-extraneous-dependencies, no-undef, no-console */
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
 import { chromium } from 'playwright';
+
+import { loadWolf } from './wolf.mjs';
 
 const CYAN = '#38d5e6';
 const GOLD = '#f3c262';
 const INK = '#040609';
 const SURFACE = '#0b121b';
 
-// Ghost body (64x64 grid): rounded head, wavy hem; two eyes; one gold node dot with a thin link.
+// Default avatar only: neutral ghost (64x64 grid), own drawing.
 const ghost = (body = CYAN, eyes = INK, node = GOLD) =>
   `<path d="M32 6C20.4 6 11 15.4 11 27v27l6-5 7 6 8-6 8 6 7-6 6 5V27C53 15.4 43.6 6 32 6Z" fill="${body}" stroke="${body}" stroke-width="2" stroke-linejoin="round"/>` +
   `<circle cx="24" cy="28" r="4" fill="${eyes}"/><circle cx="40" cy="28" r="4" fill="${eyes}"/>` +
   `<path d="M54 10l-9 8" stroke="${node}" stroke-width="2.5" stroke-linecap="round"/>` +
   `<circle cx="55" cy="9" r="5" fill="${node}"/>`;
 
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_BIN || undefined,
+  args: ['--no-sandbox'],
+});
+const wolf = await loadWolf(browser);
+
 const svg = (w, h, vb, inner) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${vb}" fill="none">${inner}</svg>\n`;
+const image = (href, x, y, size) =>
+  `<image href="${href}" x="${x}" y="${y}" width="${size}" height="${size}"/>`;
 
 // ---- SVG files (same names as upstream so imports keep working)
-const scaled = (w, h, scale) => {
-  const s = (Math.min(w, h) / 64) * scale;
-  const tx = (w - 64 * s) / 2;
-  const ty = (h - 64 * s) / 2;
-  return `<g transform="translate(${tx} ${ty}) scale(${s})">${ghost()}</g>`;
-};
+const small = await wolf.png(96, 8);
 const files = {
-  'app/javascript/images/logo.svg': svg(64, 64, '0 0 64 64', ghost()),
+  'app/javascript/images/logo.svg': svg(
+    64,
+    64,
+    '0 0 64 64',
+    image(small, 0, 0, 64),
+  ),
   'app/javascript/images/logo-symbol-icon.svg': svg(
     79,
     79,
     '0 0 79 79',
-    scaled(79, 79, 1),
+    image(small, 0, 0, 79),
   ),
+  // dark background and safe zone: the source of the app icons (rake task branding:generate_app_icons)
   'app/javascript/images/app-icon.svg': svg(
-    130,
-    130,
-    '0 0 130 130',
-    scaled(130, 130, 1),
+    512,
+    512,
+    '0 0 512 512',
+    `<rect width="512" height="512" fill="${SURFACE}"/>` +
+      image(
+        await wolf.png(512, 8),
+        (512 * (1 - wolf.safe)) / 2,
+        (512 * (1 - wolf.safe)) / 2,
+        512 * wolf.safe,
+      ),
   ),
+  // wolf head in front of the word; textLength keeps the width the same with every system font
   'app/javascript/images/logo-symbol-wordmark.svg': svg(
-    290,
+    320,
     66,
-    '0 0 290 66',
-    `<g transform="translate(1 1) scale(1)">${ghost()}</g>` +
-      `<text x="72" y="45" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="800" fill="currentColor">Ghost<tspan fill="${CYAN}">Sozial</tspan></text>`,
+    '0 0 320 66',
+    image(small, 0, 1, 64) +
+      `<text x="74" y="45" textLength="242" lengthAdjust="spacingAndGlyphs" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="800" fill="currentColor">Ghost<tspan fill="${CYAN}">Socials</tspan></text>`,
   ),
 };
-// Empty-state illustrations (upstream: elephant mascot) -> neutral ghost, same sizes as upstream files
+// Empty-state illustrations (upstream: elephant mascot), same sizes as upstream files
 const illustrations = {
   elephant_ui: [334, 353],
   elephant_ui_conversation: [293, 264],
@@ -65,12 +82,15 @@ const illustrations = {
   elephant_ui_plane: [252.9, 194.5],
   elephant_ui_working: [124.1, 127.9],
 };
+// WebP keeps the six illustrations small; only browsers show them (the rake tasks never read these files)
+const medium = await wolf.webp(256);
 for (const [name, [w, h]] of Object.entries(illustrations)) {
+  const size = Math.round(Math.min(w, h) * 0.8 * 10) / 10;
   files[`app/javascript/images/${name}.svg`] = svg(
     w,
     h,
     `0 0 ${w} ${h}`,
-    scaled(w, h, 0.8),
+    image(medium, (w - size) / 2, (h - size) / 2, size),
   );
 }
 for (const [path, content] of Object.entries(files))
@@ -92,27 +112,21 @@ const page = async (
   await p.screenshot({ path, omitBackground: transparent });
   await p.close();
 };
-const inline = (size, inner, bg) =>
+// square picture with the logo at `ratio` of the side, optionally on a background
+const logo = async (size, ratio, bg) =>
   `<div style="width:${size}px;height:${size}px;${bg ? `background:${bg};` : ''}display:grid;place-items:center">` +
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">${inner}</svg></div>`;
-const padded = (size, ratio) =>
-  `<div style="width:${size}px;height:${size}px;display:grid;place-items:center"><svg xmlns="http://www.w3.org/2000/svg" width="${size * ratio}" height="${size * ratio}" viewBox="0 0 64 64">${ghost()}</svg></div>`;
+  `<img src="${await wolf.png(Math.round(size * ratio))}" width="${Math.round(size * ratio)}" height="${Math.round(size * ratio)}" alt=""></div>`;
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME_BIN || undefined,
-  args: ['--no-sandbox'],
-});
-
-// icons: transparent for favicon/android, dark opaque for apple-touch
+// icons: transparent for the favicon; android (maskable) and apple-touch on dark with a safe margin
 const icons = 'app/javascript/icons/';
 for (const n of [16, 32, 48])
-  await page(browser, n, n, padded(n, 1), `${icons}favicon-${n}x${n}.png`);
+  await page(browser, n, n, await logo(n, 1), `${icons}favicon-${n}x${n}.png`);
 for (const n of [36, 48, 72, 96, 144, 192, 256, 384, 512])
   await page(
     browser,
     n,
     n,
-    inline(n, ghost(), SURFACE),
+    await logo(n, wolf.safe, SURFACE),
     `${icons}android-chrome-${n}x${n}.png`,
     { transparent: false },
   );
@@ -121,7 +135,7 @@ for (const n of [57, 60, 72, 76, 114, 120, 144, 152, 167, 180, 1024])
     browser,
     n,
     n,
-    inline(n, ghost(), SURFACE),
+    await logo(n, 0.82, SURFACE),
     `${icons}apple-touch-icon-${n}x${n}.png`,
     { transparent: false },
   );
@@ -131,9 +145,10 @@ await page(
   browser,
   192,
   192,
-  padded(192, 0.9)
-    .replace(/#38d5e6|#f3c262/g, '#fff')
-    .replace(/#040609/g, '#000'),
+  (await logo(192, 0.94)).replace(
+    '<img ',
+    '<img style="filter:brightness(0) invert(1)" ',
+  ),
   'public/badge.png',
 );
 const glyph = (d) =>
@@ -154,32 +169,32 @@ for (const [n, d] of Object.entries(glyphs))
     `public/web-push-icon_${n}.png`,
   );
 
-// default avatar, error / loading pictures, Open Graph preview
+// default avatar (neutral ghost), error / loading pictures, Open Graph preview
 await page(
   browser,
   400,
   400,
-  inline(
-    400,
-    `<g transform="translate(6.4 6.4) scale(0.8)">${ghost()}</g>`,
-    '#121c2a',
-  ),
+  `<div style="width:400px;height:400px;background:#121c2a;display:grid;place-items:center">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 64 64"><g transform="translate(6.4 6.4) scale(0.8)">${ghost()}</g></svg></div>`,
   'public/avatars/original/missing.png',
   { transparent: false },
 );
 for (const [name, n] of [
   ['oops', 578],
   ['loading', 700],
-])
-  await page(browser, n, n, padded(n, 0.7), `public/${name}.png`);
+]) {
+  await page(browser, n, n, await logo(n, 0.7), `public/${name}.png`);
+  // still GIF of the same picture (the web app loads it as the "animated" variant)
+  execFileSync('convert', [`public/${name}.png`, `public/${name}.gif`]);
+}
 await page(
   browser,
   1200,
   620,
-  `<div style="width:1200px;height:620px;background:linear-gradient(135deg,${INK},#0e3439);display:flex;align-items:center;gap:56px;padding:0 100px;box-sizing:border-box;font-family:system-ui,'Segoe UI',Roboto,sans-serif">` +
-    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 64 64">${ghost()}</svg>` +
-    `<div><div style="font-size:92px;font-weight:800;color:#e2e8f0;line-height:1">Ghost<span style="color:${CYAN}">Sozial</span></div>` +
-    `<div style="font-size:34px;color:#8696ab;margin-top:20px">Föderiertes soziales Netzwerk von GhostNode</div></div></div>`,
+  `<div style="width:1200px;height:620px;background:linear-gradient(135deg,${INK},#0e3439);display:flex;align-items:center;gap:56px;padding:0 90px;box-sizing:border-box;font-family:system-ui,'Segoe UI',Roboto,sans-serif">` +
+    `<img src="${await wolf.png(360)}" width="360" height="360" alt="">` +
+    `<div><div style="font-size:92px;font-weight:800;color:#e2e8f0;line-height:1">Ghost<span style="color:${CYAN}">Socials</span></div>` +
+    `<div style="font-size:30px;color:#8696ab;margin-top:20px">Föderiertes soziales Netzwerk von GhostNode</div></div></div>`,
   'app/javascript/images/preview.png',
   { transparent: false },
 );
