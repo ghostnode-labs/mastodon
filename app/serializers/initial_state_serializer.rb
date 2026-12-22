@@ -41,7 +41,7 @@ class InitialStateSerializer < ActiveModel::Serializer
       store[:gn_meta] = gn_meta if gn_meta
     else
       store[:auto_play_gif] = Setting.auto_play_gif
-      store[:display_media] = Setting.display_media
+      store[:display_media] = Setting.display_media == 'show_all' ? 'default' : Setting.display_media # GHOSTNODE (R5e): nobody signed in passes the gate
       store[:reduce_motion] = Setting.reduce_motion
       store[:use_blurhash]  = Setting.use_blurhash
     end

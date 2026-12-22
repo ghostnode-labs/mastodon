@@ -16,6 +16,10 @@
       every: ['30m', first_in: '10m']
       class: Ghostnode::ClubReconcileWorker
       queue: scheduler
+    ghostnode_adult_sweep:
+      every: ['5m', first_in: '2m']
+      class: Ghostnode::AdultSweepWorker
+      queue: scheduler
     scheduled_statuses_scheduler:
       every: '5m'
       class: Scheduler::ScheduledStatusesScheduler

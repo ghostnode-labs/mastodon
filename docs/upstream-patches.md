@@ -604,3 +604,19 @@ Changed upstream files (one line per file):
 
 Added own files: `app/javascript/ghostnode/media/refresh.{ts,test.ts}`. Own files changed (not upstream): `app/lib/ghostnode/private_media.rb` (ENV `GHOSTSOZIALS_PRIVATE_MEDIA_TTL` 60..3600 default 300, 15 s gate answer cache for the delivery, row lock when moving files), `app/controllers/ghostnode/private_media_controller.rb`, `spec/ghostnode/private_media_spec.rb`.
 Review fixes R5d: new own file `config/initializers/ghostnode_private_media_log.rb` (the signed media address is never logged: `Rails::Rack::SilenceRequest` for `/gn/m/` + lograge ignore in production); own `app/lib/ghostnode/gate.rb` gets the public helper `Gate.cache_epoch(sub)` (marked GHOSTNODE, no change of gate semantics); `PrivateMedia.resolve` also denies suspended / disabled viewers and its gate cache key carries the gate epochs. No upstream file changed.
+
+## Stage R5e "reading settings and posts of other servers" (2026-12-22)
+
+Own files: `app/lib/ghostnode/{reading_settings,adult_signals,adult_copies,adult_sweep}.rb`, `app/workers/ghostnode/adult_sweep_worker.rb`,
+`spec/ghostnode/{reading_settings,adult_incoming}_spec.rb`. Changed own files: `adult_mark.rb` (`apply!`, quotes follow, media of other servers),
+`private_media.rb` (cached files of other servers move to the private root; without one the cache is dropped), `adult_domain_worker.rb`,
+`config/initializers/ghostnode_adult.rb`, `config/locales/ghostnode.*.yml`. No migration.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/lib/activitypub/activity/create.rb` | 2026-12-22 | R5e: posts over the hard limit are not stored; signals of other servers set the mark (`Ghostnode::AdultSignals`) |
+| `app/services/activitypub/process_status_update_service.rb` | 2026-12-22 | R5e: an edit can add the mark (never removes it); an edit over the hard limit removes the stored copy |
+| `app/views/settings/preferences/appearance/show.html.haml` | 2026-12-22 | R5e: "expand content warnings" and "show all media" locked without the gate, neutral hint |
+| `app/serializers/initial_state_serializer.rb` | 2026-12-22 | R5e: nobody signed out gets "show all" |
+| `app/controllers/media_proxy_controller.rb` | 2026-12-22 | R5e: also refuses files of marked posts that are not flagged yet |
+| `config/sidekiq.yml` | 2026-12-22 | R5e: scheduler entry `ghostnode_adult_sweep` (catch-up on stored posts) |

@@ -117,7 +117,8 @@ module Ghostnode
       return nil unless gate_open?(account, cache: cache_gate) # fail closed (panic, 18+ off, website unreachable ...)
 
       media = MediaAttachment.find_by(id: id.to_i)
-      return nil unless media&.ghostnode_private? && media.local? && marked_status?(media)
+      return nil unless media&.ghostnode_private? && marked_status?(media)
+      return refetch(media) if media.needs_redownload? # R5e
 
       attachment = media.public_send(KINDS.fetch(kind.to_s))
       return nil unless attachment.present? && (style.to_s == 'original' || attachment.styles.key?(style.to_sym))
@@ -134,6 +135,12 @@ module Ghostnode
 
       [relative, Rack::Mime.mime_type(File.extname(file), 'application/octet-stream')]
     rescue
+      nil
+    end
+
+    # R5e: a file of another server that is not cached (any more) is fetched again into the private storage; 404 until then
+    def refetch(media)
+      RedownloadMediaWorker.perform_async(media.id) unless DomainBlock.reject_media?(media.account&.domain)
       nil
     end
 
@@ -178,7 +185,8 @@ module Ghostnode
     # the files of every attachment of the post lie where the mark says (marked = private). Idempotent.
     def sync_status(status)
       want = status.adult_mark? || false
-      MediaAttachment.local.where(status_id: status.id).where.not(ghostnode_private: want).find_each { |media| sync(media, want) }
+      # R5e: also the cached files of posts of other servers
+      MediaAttachment.where(status_id: status.id).where.not(ghostnode_private: want).find_each { |media| sync(media, want) }
       refresh_loaded(status, want)
     end
 
@@ -189,7 +197,7 @@ module Ghostnode
       return unless association.loaded?
 
       association.target.each do |media|
-        next unless media.local? && media.has_attribute?(:ghostnode_private) && media.ghostnode_private? != want
+        next unless media.has_attribute?(:ghostnode_private) && media.ghostnode_private? != want
 
         media.ghostnode_private = want
         media.clear_attribute_changes([:ghostnode_private])
@@ -201,16 +209,24 @@ module Ghostnode
     # deleted only after that commit), so two moves of the same attachment (mark and unmark at the same time, an edit and the sweep) can
     # never interleave; the real place is read again under the lock, a caller holding a stale copy in memory changes nothing.
     def sync(media, want)
-      return unless media.local?
-
       MediaAttachment.transaction do
         current = MediaAttachment.lock.where(id: media.id).pick(:ghostnode_private)
         next if current.nil? # deleted meanwhile
 
         media.ghostnode_private = current # the real place (the in-memory flag may be stale)
         media.clear_attribute_changes([:ghostnode_private])
-        move_files(media, want) unless current == want
+        next if current == want
+
+        # R5e: without a private storage a cached copy of another server is dropped instead of staying public
+        want && !media.local? && !available? ? drop_cache(media) : move_files(media, want)
       end
+    end
+
+    def drop_cache(media)
+      media.file = nil
+      media.thumbnail = nil
+      media.save(validate: false)
+      media.update_columns(ghostnode_private: true)
     end
 
     def move_files(media, want)
@@ -262,12 +278,12 @@ module Ghostnode
     # attachments whose place does not match the mark of their post (an earlier move failed) - run from the console / a rake task
     def sweep(limit: 500)
       moved = 0
-      Status.unscoped.where(id: MediaAttachment.local.where.not(status_id: nil).where(ghostnode_private: false).select(:status_id), adult_mark: true)
+      Status.unscoped.where(id: MediaAttachment.where.not(status_id: nil).where(ghostnode_private: false).select(:status_id), adult_mark: true)
         .limit(limit).find_each do |status|
         ActiveRecord::Base.transaction { sync_status(status) }
         moved += 1
       end
-      Status.unscoped.where(id: MediaAttachment.local.where(ghostnode_private: true).select(:status_id), adult_mark: false)
+      Status.unscoped.where(id: MediaAttachment.where(ghostnode_private: true).select(:status_id), adult_mark: false)
         .limit(limit).find_each do |status|
         ActiveRecord::Base.transaction { sync_status(status) }
         moved += 1
@@ -279,7 +295,7 @@ module Ghostnode
     # between commit and delete, wrong permissions) - they would be served by the web server without the gate. Deletes them.
     def remove_public_leftovers(limit: 500)
       removed = 0
-      MediaAttachment.local.where(ghostnode_private: true).order(id: :desc).limit(limit).each do |media|
+      MediaAttachment.where(ghostnode_private: true).order(id: :desc).limit(limit).each do |media|
         media.ghostnode_private = false
         leftovers = paths(media).select { |path| File.file?(path) }
         media.ghostnode_private = true

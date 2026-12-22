@@ -8,6 +8,7 @@ ja:
       report_reason: "18+のマークがない"
       report_reason_description: "この投稿には18+のマークがありません"
       switch: "🔞 18+コンテンツ"
+    locked_option: "年齢確認済みの場合のみ利用できます"
     neutral_notice:
       report_elsewhere: "この報告はウェブサイトで処理されます。"
       subject: "新しい通知があります"

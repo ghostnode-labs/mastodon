@@ -8,6 +8,7 @@ en:
       report_reason: "Not marked as 18+"
       report_reason_description: "The post is missing its 18+ mark"
       switch: "🔞 18+ content"
+    locked_option: "Only available with a confirmed age"
     neutral_notice:
       report_elsewhere: "This report is handled on the website."
       subject: "There is a new notification"

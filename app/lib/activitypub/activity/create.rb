@@ -17,6 +17,8 @@ class ActivityPub::Activity::Create < ActivityPub::Activity
   def create_status
     return reject_payload! if unsupported_object_type? || non_matching_uri_hosts?(@account.uri, object_uri) || tombstone_exists?
 
+    return reject_payload! if Ghostnode::AdultSignals.blocked?(@object, @account) # GHOSTNODE (R5e): never stored
+
     @status_parser = ActivityPub::Parser::StatusParser.new(
       @json,
       followers_collection: @account.followers_url,
@@ -66,6 +68,7 @@ class ActivityPub::Activity::Create < ActivityPub::Activity
     process_tags
     process_quote
     process_audience
+    @params[:adult_mark] = true if Ghostnode::AdultSignals.incoming?(@object, @account) # GHOSTNODE (R5e)
 
     ApplicationRecord.transaction do
       @status = Status.create!(@params.merge(quote: @quote))

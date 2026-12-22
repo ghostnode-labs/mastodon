@@ -108,13 +108,16 @@
     .flash-message.hidden-on-touch-devices= t('appearance.boosting_preferences_info_html', icon: phosphor_icon('arrows-clockwise'))
 
     %h2= t 'appearance.sensitive_content'
+    - ghostnode_locked = !current_user.ghostnode_reading_open? # GHOSTNODE (R5e)
 
     .fields-group
       = ff.input :'web.display_media',
                  as: :radio_buttons,
                  collection_wrapper_tag: 'ul',
                  collection: user_settings_collection('web.display_media'),
-                 hint: false,
+                 hint: ghostnode_locked ? t('ghostnode.locked_option') : false,
+                 disabled: ghostnode_locked ? ['show_all'] : [],
+                 checked: current_user.setting_display_media,
                  item_wrapper_tag: 'li',
                  label_method: ->(item) { t("simple_form.hints.defaults.setting_display_media_#{item}") },
                  label: I18n.t('simple_form.labels.defaults.setting_display_media'),
@@ -128,7 +131,13 @@
                  wrapper: :with_label
 
     .fields-group
-      = ff.input :'web.expand_content_warnings', wrapper: :with_label, label: I18n.t('simple_form.labels.defaults.setting_expand_spoilers')
+      -# GHOSTNODE (R5e): locked without the gate (not submitted, so the stored wish stays)
+      = ff.input :'web.expand_content_warnings',
+                 wrapper: :with_label,
+                 label: I18n.t('simple_form.labels.defaults.setting_expand_spoilers'),
+                 hint: ghostnode_locked ? t('ghostnode.locked_option') : false,
+                 disabled: ghostnode_locked,
+                 input_html: ghostnode_locked ? { checked: false } : {}
 
     %h2= t 'appearance.advanced_settings'
 

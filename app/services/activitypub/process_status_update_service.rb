@@ -27,6 +27,7 @@ class ActivityPub::ProcessStatusUpdateService < BaseService
     @next_links                = []
 
     return @status if !expected_type? || already_updated_more_recently?
+    return ghostnode_remove! if Ghostnode::AdultSignals.blocked?(@json, @account) # GHOSTNODE (R5e)
 
     if @status_parser.edited_at.present? && (@status.edited_at.nil? || @status_parser.edited_at > @status.edited_at)
       handle_explicit_update!
@@ -71,8 +72,21 @@ class ActivityPub::ProcessStatusUpdateService < BaseService
     forward_activity! if significant_changes? && @status_parser.edited_at > last_edit_date
   end
 
+  # GHOSTNODE (R5e): the post crossed the hard limit with this edit: the stored copy goes away
+  def ghostnode_remove!
+    RemoveStatusService.new.call(@status)
+    nil
+  end
+
+  # GHOSTNODE (R5e): an edit can add the mark, never take it away
+  def ghostnode_flag_incoming
+    @status.adult_mark = true if Ghostnode::AdultSignals.incoming?(@json, @account)
+  end
+
   def handle_implicit_update!
     with_redis_lock("create:#{@uri}") do
+      ghostnode_flag_incoming # GHOSTNODE (R5e)
+      @status.save! if @status.adult_mark_changed?
       update_interaction_policies!
       update_poll!(allow_significant_changes: false)
       queue_poll_notifications!
@@ -184,6 +198,7 @@ class ActivityPub::ProcessStatusUpdateService < BaseService
     @status.spoiler_text = @status_parser.processed_spoiler_text
     @status.sensitive    = @account.sensitized? || @status_parser.sensitive || false
     @status.language     = @status_parser.language
+    ghostnode_flag_incoming # GHOSTNODE (R5e)
 
     @significant_changes = text_significantly_changed? || @status.spoiler_text_changed? || @media_attachments_changed || @poll_changed || @quote_changed
 

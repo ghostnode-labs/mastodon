@@ -8,6 +8,7 @@ fr:
       report_reason: "Non marqué 18+"
       report_reason_description: "Le message n’a pas sa marque 18+"
       switch: "🔞 Contenu 18+"
+    locked_option: "Disponible uniquement avec un âge confirmé"
     neutral_notice:
       report_elsewhere: "Ce signalement est traité sur le site web."
       subject: "Il y a une nouvelle notification"

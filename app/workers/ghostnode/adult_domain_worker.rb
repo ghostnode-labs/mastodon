@@ -20,6 +20,7 @@ module Ghostnode
         return if record.nil?
 
         BlockDomainService.new.call(rule(record.domain, record.created_at))
+        Ghostnode::AdultSweep.restart # R5e: stored posts of that server get the mark
       when 'remove'
         return if Ghostnode::AdultDomain.exists?(domain: ref) # added again meanwhile
 

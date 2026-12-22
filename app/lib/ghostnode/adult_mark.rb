@@ -26,7 +26,7 @@ module Ghostnode
 
       before_validation :ghostnode_apply_mark
       validate :ghostnode_mark_needs_gate, if: -> { local? && adult_mark_changed?(to: true) && !@ghostnode_inherited }
-      after_save :ghostnode_sync_private_media, if: :local? # R5c: files of the attachments move to / from the private storage (every local save: re-used attachments of a deleted marked post, redraft)
+      after_save :ghostnode_sync_private_media, if: -> { local? || adult_mark? } # R5c / R5e (media of other servers): files of the attachments move to / from the private storage (every local save: re-used attachments of a deleted marked post, redraft)
       after_commit :ghostnode_after_mark_change, on: :update, if: -> { saved_change_to_adult_mark? }
     end
 
@@ -41,6 +41,18 @@ module Ghostnode
         return nil if value.nil? || value == ''
 
         ActiveModel::Type::Boolean.new.cast(value) ? true : false
+      end
+
+      # GHOSTNODE (R5e): marks a stored post by the system (signal of another server, quote of a marked post, sweep). No
+      # validation, no edit, no delivery; the same follow-up as a mark set by the author. Never takes a mark away.
+      def apply!(status)
+        return if status.adult_mark?
+
+        Status.transaction do
+          status.update_columns(adult_mark: true, sensitive: true, updated_at: Time.now.utc)
+          Ghostnode::PrivateMedia.sync_status(status)
+        end
+        status.send(:ghostnode_after_mark_change)
       end
 
       # Delete / Undo to the remote servers for a post that is being marked after it was published. Goes through the delivery
@@ -124,7 +136,8 @@ module Ghostnode
 
     # the mark of the copy follows the original (boost, quote), a reply to a marked post is marked; marked = at least sensitive
     def ghostnode_apply_mark
-      source = [reblog, quote&.quoted_status, thread].compact.find(&:adult_mark)
+      # R5e: looked up unrestricted, a hidden original must still pass its mark on
+      source = Ghostnode::AdultView.internal { [reblog, quote&.quoted_status, thread].compact.find(&:adult_mark) }
       if source && !adult_mark
         self.adult_mark = true
         @ghostnode_inherited = true
@@ -154,6 +167,7 @@ module Ghostnode
           PreviewCardsStatus.where(status_id: id).delete_all
           ghostnode_retract_from_fasp
           reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }
+          Status.unscoped.where(id: Quote.where(quoted_status_id: id).select(:status_id), adult_mark: false).find_each { |quoting| Ghostnode::AdultMark.apply!(quoting) } # R5e
         else
           account&.increment_count!(:statuses_count, status_created_at: created_at) unless direct_visibility?
           thread&.increment_count!(:replies_count) if in_reply_to_id.present? && distributable?

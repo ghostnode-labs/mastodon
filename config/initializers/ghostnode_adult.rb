@@ -20,4 +20,10 @@ Rails.application.config.to_prepare do
   NotificationMailer.prepend(Ghostnode::NeutralNotice::Mailer) unless NotificationMailer <= Ghostnode::NeutralNotice::Mailer
   Web::NotificationSerializer.prepend(Ghostnode::NeutralNotice::Push) unless Web::NotificationSerializer <= Ghostnode::NeutralNotice::Push
   Report.include(Ghostnode::AdultReports::Model) unless Report <= Ghostnode::AdultReports::Model
+  # R5e: the mark follows later copies and files; two reading settings only behind the gate
+  Quote.include(Ghostnode::AdultCopies::Quoting) unless Quote <= Ghostnode::AdultCopies::Quoting
+  ActivityPub::FetchRemoteStatusService.prepend(Ghostnode::AdultCopies::Fetching) unless ActivityPub::FetchRemoteStatusService <= Ghostnode::AdultCopies::Fetching
+  FetchRemoteStatusService.prepend(Ghostnode::AdultCopies::Resolving) unless FetchRemoteStatusService <= Ghostnode::AdultCopies::Resolving
+  MediaAttachment.include(Ghostnode::AdultCopies::Files) unless MediaAttachment <= Ghostnode::AdultCopies::Files
+  User.prepend(Ghostnode::ReadingSettings) unless User <= Ghostnode::ReadingSettings
 end
