@@ -8,6 +8,13 @@ ja:
       report_reason: "18+のマークがない"
       report_reason_description: "この投稿には18+のマークがありません"
       switch: "🔞 18+コンテンツ"
+    held:
+      confirm_delete: "この投稿を完全に削除しますか？"
+      confirm_release: "この投稿を公開に戻しますか？"
+      delete: "完全に削除"
+      release: "公開に戻す"
+      report_comment: "至急ご確認ください。判断されるまで投稿は非表示です。"
+      waiting: "投稿 %{id} は非表示で、判断を待っています。"
     locked_option: "年齢確認済みの場合のみ利用できます"
     neutral_notice:
       report_elsewhere: "この報告はウェブサイトで処理されます。"

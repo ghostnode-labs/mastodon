@@ -1,0 +1,9 @@
+-# SPDX-License-Identifier: AGPL-3.0-only
+  SPDX-FileCopyrightText: 2026 GhostNode Labs
+  GhostNode (stage R5e): decision buttons for held posts; rendered only for people who may decide.
+- if Ghostnode::MinorHold.may_decide?(current_user)
+  - Ghostnode::MinorHold.held(report).each do |status|
+    .flash-message.alert
+      = t('ghostnode.held.waiting', id: status.id)
+      = button_to t('ghostnode.held.release'), ghostnode_held_release_path(status.id), method: :post, class: 'button button-secondary', data: { confirm: t('ghostnode.held.confirm_release') }
+      = button_to t('ghostnode.held.delete'), ghostnode_held_post_path(status.id), method: :delete, class: 'button button--destructive', data: { confirm: t('ghostnode.held.confirm_delete') }

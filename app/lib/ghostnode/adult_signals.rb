@@ -8,8 +8,13 @@
 # self-labels into the warning was taken into account), one of the hashtags below, or a server of the separate list
 # (Ghostnode::AdultDomain). "sensitive" alone is NOT a signal. It only decides about the mark - who may see marked posts is decided
 # by Ghostnode::AdultView / Ghostnode::Gate alone (no second gate).
-# .blocked? is the hard limit (anything that sexualises minors): such posts of other servers are not stored at all, with or without
-# the gate.
+# .blocked? asks the hard limit (Ghostnode::MinorLimit): such posts of other servers are not stored at all.
+#
+# Content warnings of the Bluesky bridge: Bridgy Fed converts with granary (https://github.com/snarfed/granary,
+# granary/bluesky.py SENSITIVE_LABELS and to_as1, branch main read 2026-12-22; only the names were compared, no code taken).
+# The Bluesky self-labels become the summary, joined by "; ", with "sensitive":
+#   porn -> "Adult content" (counts), sexual -> "Sexually suggestive", nudity -> "Non-sexual nudity",
+#   graphic-media -> "Explicit or potentially disturbing media" (the last three do not count on their own).
 module Ghostnode
   module AdultSignals
     B = '(?<![\p{L}\p{N}])' # start of a word
@@ -42,11 +47,6 @@ module Ghostnode
       adultsonly 18plus gonewild
     ).to_set.freeze
 
-    # hard limit: clear on their own ...
-    BLOCKED = %w(lolicon shotacon lolisho loliporn shotaporn cubporn toddlercon jailbait pedoporn childporn).freeze
-    # ... and ambiguous words that count only together with a signal above (or "sensitive")
-    BLOCKED_WITH_SIGNAL = %w(loli shota cub underage).freeze
-
     module_function
 
     # object: the ActivityPub object of a post of another server; account: its author
@@ -75,23 +75,21 @@ module Ghostnode
       end
     end
 
-    # hard limit; unlike incoming? every summary counts, also of converted object types
+    # hard limit (Ghostnode::MinorLimit); unlike incoming? every summary, the text and the picture descriptions count
     def blocked?(object, account)
       return false unless object.is_a?(Hash)
 
-      texts = summaries(object).map { |text| normalize(text) }
-      tags = hashtags(object).map { |tag| hashtag(tag) }
-      return true if blocked_word?(BLOCKED, texts, tags)
-
-      blocked_word?(BLOCKED_WITH_SIGNAL, texts, tags) && (object['sensitive'] == true || incoming?(object, account))
+      Ghostnode::MinorLimit.hit?(
+        hashtags: hashtags(object), warnings: summaries(object), texts: texts(object),
+        adult: incoming?(object, account), sensitive: object['sensitive'] == true
+      )
     end
 
-    def blocked_word?(words, texts, tags)
-      words.any? do |word|
-        tags.include?(word) || texts.any? do |text|
-          text.to_enum(:scan, Regexp.new("#{B}#{word}#{E}")).any? { !NEGATION.match?(Regexp.last_match.pre_match) }
-        end
-      end
+    def texts(object)
+      map = object['contentMap']
+      attachments = [object['attachment']].flatten.grep(Hash).flat_map { |a| [a['name'], a['summary']] }
+      options = [object['oneOf'], object['anyOf']].flatten.grep(Hash).pluck('name')
+      [object['content'], object['name'], *(map.is_a?(Hash) ? map.values : []), *attachments, *options].grep(String)
     end
 
     # the content warning. Of converted object types (Article ...) the summary is an excerpt and counts only with "sensitive".

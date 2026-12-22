@@ -74,7 +74,7 @@ class ActivityPub::ProcessStatusUpdateService < BaseService
 
   # GHOSTNODE (R5e): the post crossed the hard limit with this edit: the stored copy goes away
   def ghostnode_remove!
-    RemoveStatusService.new.call(@status)
+    Ghostnode::MinorHold.remove_remote!(@status)
     nil
   end
 

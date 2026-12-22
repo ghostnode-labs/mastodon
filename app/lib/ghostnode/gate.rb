@@ -43,7 +43,7 @@ module Ghostnode
       admin/instances admin/moderation_subscriptions admin/moderation_suggestions admin/server_stages
     ).freeze
     MODERATION_AREAS = %w(moderate federation).freeze
-    ADMIN_CONTROLLER_ROOTS = %w(admin/ api/v1/admin/ api/v2/admin/ ghostnode/server_stages).freeze
+    ADMIN_CONTROLLER_ROOTS = %w(admin/ api/v1/admin/ api/v2/admin/ ghostnode/server_stages ghostnode/held_posts).freeze
     # reasons that really end the sessions; 'unknown' (website could not tell, e.g. an error on its side) never does
     END_SESSION_REASONS = %w(banned inactive no_access age).freeze
     PERMS = %w(social.access social.moderate federation.moderate system.manage).freeze

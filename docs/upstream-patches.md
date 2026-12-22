@@ -620,3 +620,14 @@ Own files: `app/lib/ghostnode/{reading_settings,adult_signals,adult_copies,adult
 | `app/serializers/initial_state_serializer.rb` | 2026-12-22 | R5e: nobody signed out gets "show all" |
 | `app/controllers/media_proxy_controller.rb` | 2026-12-22 | R5e: also refuses files of marked posts that are not flagged yet |
 | `config/sidekiq.yml` | 2026-12-22 | R5e: scheduler entry `ghostnode_adult_sweep` (catch-up on stored posts) |
+
+Follow-up R5e (2026-12-22), hard limit and late marks. New own files: `app/lib/ghostnode/{minor_limit,minor_hold}.rb`,
+`app/workers/ghostnode/{minor_hold,adult_replies,adult_stream}_worker.rb`, `app/controllers/ghostnode/held_posts_controller.rb`,
+`app/views/ghostnode/held_posts/_actions.html.haml`, `spec/ghostnode/minor_limit_spec.rb`. Changed own files: `adult_signals.rb`,
+`adult_mark.rb`, `adult_sweep.rb`, `adult_copies.rb`, `private_media.rb`, `gate.rb` (held posts need moderation rights),
+`config/initializers/ghostnode_gate.rb` (two routes), `config/locales/ghostnode.*.yml`.
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `app/views/admin/reports/show.html.haml` | 2026-12-22 | R5e: decision buttons for held posts (only for report rights with the gate) |
+

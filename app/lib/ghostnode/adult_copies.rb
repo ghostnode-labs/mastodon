@@ -52,9 +52,20 @@ module Ghostnode
 
       included do
         before_save :ghostnode_keep_private, unless: :new_record?
+        after_commit :ghostnode_check_description, on: :update, if: -> { saved_change_to_description? && status_id.present? }
       end
 
       private
+
+      # the hard limit also for a picture description that is changed alone
+      def ghostnode_check_description
+        Ghostnode::AdultView.internal do
+          status = Status.unscoped.find_by(id: status_id, deleted_at: nil)
+          next unless status&.local? && Ghostnode::MinorHold.hit?(status)
+
+          Ghostnode::MinorHold.hold!(status)
+        end
+      end
 
       def ghostnode_keep_private
         return if ghostnode_private?

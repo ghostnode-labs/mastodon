@@ -67,6 +67,7 @@ RSpec.describe 'Ghostnode marked posts of other servers', :ghostnode, type: :req
   describe 'on arrival' do
     [
       { summary: 'Adult content' },
+      { summary: 'Non-sexual nudity; Adult content', sensitive: true },
       { summary: 'NSFW' },
       { summary: 'cw: 18+ only' },
       { summary: 'Porn' },
@@ -85,6 +86,8 @@ RSpec.describe 'Ghostnode marked posts of other servers', :ghostnode, type: :req
 
     [
       { sensitive: true },
+      { summary: 'Sexually suggestive; Non-sexual nudity', sensitive: true },
+      { summary: 'Explicit or potentially disturbing media', sensitive: true },
       { summary: 'Spoiler: film ending', sensitive: true },
       { summary: 'gore, violence', sensitive: true },
       { summary: 'food porn', sensitive: true },

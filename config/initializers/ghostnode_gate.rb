@@ -15,6 +15,8 @@ Rails.application.routes.prepend do
   # separate server list (stage R5a): the page is only rendered behind the gate (404 otherwise), adding by host needs federation.moderate
   get '/admin/server_stages', to: 'ghostnode/server_stages#index', as: :ghostnode_server_stages, format: false
   post '/admin/server_stages', to: 'ghostnode/server_stages#create', format: false
+  post '/admin/held_posts/:id/release', to: 'ghostnode/held_posts#release', as: :ghostnode_held_release, format: false
+  delete '/admin/held_posts/:id', to: 'ghostnode/held_posts#destroy', as: :ghostnode_held_post, format: false
   delete '/admin/server_stages/:id', to: 'ghostnode/server_stages#destroy', as: :ghostnode_server_stage, format: false
 
   # GhostID sign-in callback at the address registered on the website (OmniAuth callback_path is set in Ghostnode::OidcConfig)

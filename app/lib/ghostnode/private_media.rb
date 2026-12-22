@@ -117,7 +117,7 @@ module Ghostnode
       return nil unless gate_open?(account, cache: cache_gate) # fail closed (panic, 18+ off, website unreachable ...)
 
       media = MediaAttachment.find_by(id: id.to_i)
-      return nil unless media&.ghostnode_private? && marked_status?(media)
+      return nil unless media&.ghostnode_private? && marked_status?(media) && !Status.unscoped.where(id: media.status_id).where.not(deleted_at: nil).exists? # R5e: nothing of a removed or held post
       return refetch(media) if media.needs_redownload? # R5e
 
       attachment = media.public_send(KINDS.fetch(kind.to_s))

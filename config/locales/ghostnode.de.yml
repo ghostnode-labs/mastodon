@@ -8,6 +8,13 @@ de:
       report_reason: "Nicht als 18+ markiert"
       report_reason_description: "Dem Beitrag fehlt die 18+-Markierung"
       switch: "🔞 18+-Inhalt"
+    held:
+      confirm_delete: "Diesen Beitrag wirklich endgültig löschen?"
+      confirm_release: "Diesen Beitrag wirklich freigeben?"
+      delete: "Endgültig löschen"
+      release: "Freigeben"
+      report_comment: "Dringend: Bitte prüfen. Der Beitrag ist bis zur Entscheidung verborgen."
+      waiting: "Beitrag %{id} ist verborgen und wartet auf eine Entscheidung."
     locked_option: "Nur mit bestätigtem Alter verfügbar"
     neutral_notice:
       report_elsewhere: "Dieser Bericht wird auf der Webseite bearbeitet."

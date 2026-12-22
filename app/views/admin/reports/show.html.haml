@@ -46,6 +46,8 @@
 -# GHOSTNODE (R5c): the neutral note for a viewer without the gate
 - if @report.ghostnode_elsewhere?
   %p.muted-hint= t('ghostnode.neutral_notice.report_elsewhere')
+-# GHOSTNODE (R5e)
+= render 'ghostnode/held_posts/actions', report: @report
 
 %details{ open: @report.ghostnode_status_ids.any? }
   %summary

@@ -25,6 +25,8 @@ module Ghostnode
       scope :ghostnode_visible_to, ->(viewer) { Ghostnode::AdultView.filter(all, viewer) }
 
       before_validation :ghostnode_apply_mark
+      before_save :ghostnode_hold_local, if: :ghostnode_hold_check? # R5e: the hard limit for local posts
+      after_commit :ghostnode_finish_hold, on: [:create, :update], if: -> { @ghostnode_held } # R5e
       validate :ghostnode_mark_needs_gate, if: -> { local? && adult_mark_changed?(to: true) && !@ghostnode_inherited }
       after_save :ghostnode_sync_private_media, if: -> { local? || adult_mark? } # R5c / R5e (media of other servers): files of the attachments move to / from the private storage (every local save: re-used attachments of a deleted marked post, redraft)
       after_commit :ghostnode_after_mark_change, on: :update, if: -> { saved_change_to_adult_mark? }
@@ -90,6 +92,31 @@ module Ghostnode
     end
 
     private
+
+    # GHOSTNODE (R5e): a local post is checked when it is written or its words change (not on every other save, so that a
+    # released post stays released)
+    def ghostnode_hold_check?
+      local? && deleted_at.nil? && reblog_of_id.nil? &&
+        (new_record? || will_save_change_to_text? || will_save_change_to_spoiler_text? || will_save_change_to_ordered_media_attachment_ids?)
+    end
+
+    # hidden for everybody and marked in the same save: nothing ever distributes it. An edit is hidden right after the commit
+    # instead (the edit history needs the post while it is written); the mark covers the time until then.
+    def ghostnode_hold_local
+      return unless Ghostnode::AdultView.internal { Ghostnode::MinorHold.hit?(self) }
+
+      self.adult_mark = true
+      self.sensitive = true
+      self.deleted_at = Time.now.utc if new_record?
+      @ghostnode_held = true
+      @ghostnode_inherited = true
+    end
+
+    def ghostnode_finish_hold
+      @ghostnode_held = false
+      update_columns(deleted_at: Time.now.utc) if deleted_at.nil?
+      Ghostnode::MinorHoldWorker.perform_async(id)
+    end
 
     # a copy that is marked is not counted, not announced to webhooks and does not count as activity
     def increment_counter_caches
@@ -164,6 +191,8 @@ module Ghostnode
           thread&.decrement_count!(:replies_count) if in_reply_to_id.present? && distributable?
           Ghostnode::AdultMark.retract(self)
           Ghostnode::AdultReports.status_marked(self)
+          Ghostnode::AdultRepliesWorker.perform_async(id) # R5e: stored replies inherit the mark too
+          Ghostnode::AdultStreamWorker.perform_async(id) # R5e: open pages of people without the gate drop it
           PreviewCardsStatus.where(status_id: id).delete_all
           ghostnode_retract_from_fasp
           reblogs.reorder(nil).find_each { |boost| boost.update_columns(adult_mark: true, sensitive: true) && Ghostnode::AdultMark.retract(boost) }

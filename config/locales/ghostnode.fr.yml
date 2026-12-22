@@ -8,6 +8,13 @@ fr:
       report_reason: "Non marqué 18+"
       report_reason_description: "Le message n’a pas sa marque 18+"
       switch: "🔞 Contenu 18+"
+    held:
+      confirm_delete: "Vraiment supprimer définitivement ce message ?"
+      confirm_release: "Vraiment publier à nouveau ce message ?"
+      delete: "Supprimer définitivement"
+      release: "Publier à nouveau"
+      report_comment: "Urgent : merci de vérifier. Le message est masqué jusqu’à la décision."
+      waiting: "Le message %{id} est masqué et attend une décision."
     locked_option: "Disponible uniquement avec un âge confirmé"
     neutral_notice:
       report_elsewhere: "Ce signalement est traité sur le site web."
