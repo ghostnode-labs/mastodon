@@ -436,6 +436,131 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
       expect { Ghostnode::AdultReportWorker.new.perform(report.id) }.to raise_error(Ghostnode::SiteApi::Unreachable)
     end
 
+    describe 'catch-up' do
+      let(:state) { RedisConnection.with { |redis| redis.hgetall(Ghostnode::AdultReportWorker::STATE_KEY) } }
+
+      def later(*reports)
+        Report.where(id: reports.map(&:id)).update_all(updated_at: 1.hour.ago)
+      end
+
+      # the short pause after a transport failure (SiteApi.trip_circuit) is over
+      def site_back
+        RedisConnection.with { |redis| redis.del('ghostnode:siteapi:down_until') }
+        stub_site do |act, body|
+          requests << body
+          { 'ok' => true, 'act' => act }
+        end
+      end
+
+      def site_away
+        stub_request(:post, site_url).to_timeout
+      end
+
+      def old_site
+        stub_site do |_act, body|
+          requests << body
+          body.key?('done') ? [400, { 'ok' => false, 'error' => 'bad_payload' }] : { 'ok' => true }
+        end
+      end
+
+      def catch_up
+        requests.clear
+        Ghostnode::AdultReportCatchupWorker.new.perform
+        requests.map { |body| body.slice('rid', 'cnt', 'done', 'urg') }
+      end
+
+      it 'sends an open report of the server until the website confirmed it, and nothing after that' do
+        report = server_report([marked_post])
+        later(report)
+        site_away
+        expect { Ghostnode::AdultReportCatchupWorker.new.perform }.to_not raise_error
+        expect(a_request(:post, site_url)).to have_been_made.once
+        site_back
+        expect(catch_up).to eq [{ 'rid' => report.id, 'cnt' => 1, 'done' => 0, 'urg' => 1 }]
+        expect(state).to eq(report.id.to_s => 'open')
+        expect(catch_up).to be_empty
+      end
+
+      it 'finds open reports of the server again when Redis was emptied' do
+        report = server_report([marked_post])
+        notify(report)
+        later(report)
+        expect(catch_up).to be_empty
+        RedisConnection.with { |redis| redis.del(Ghostnode::AdultReportWorker::STATE_KEY, Ghostnode::AdultReportWorker.told_key(report.id)) }
+        expect(catch_up.pluck('rid', 'done')).to eq [[report.id, 0]]
+      end
+
+      it 'delivers a missed "resolved", for reports of the server and of people' do
+        reports = [server_report([marked_post]), make_report([marked_post])]
+        reports.each do |report|
+          notify(report)
+          report.resolve!(reporter)
+        end
+        site_away
+        expect { Ghostnode::AdultReportWorker.new.perform(reports.first.id) }.to raise_error(Ghostnode::SiteApi::Unreachable)
+        later(*reports)
+        site_back
+        expect(catch_up.pluck('rid', 'done')).to eq(reports.map { |report| [report.id, 1] })
+        expect(state).to be_empty
+        expect(catch_up).to be_empty
+      end
+
+      it 'sends a report of the server that was resolved before it could ever be sent' do
+        report = server_report([marked_post])
+        report.resolve!(reporter)
+        later(report)
+        expect(catch_up).to eq [{ 'rid' => report.id, 'cnt' => 1, 'done' => 1, 'urg' => 1 }]
+        expect(catch_up).to be_empty
+      end
+
+      it 'closes a report that was removed together with an account, once' do
+        report = server_report([marked_post])
+        notify(report)
+        report.destroy!
+        expect(catch_up).to eq [{ 'rid' => report.id, 'cnt' => 0, 'done' => 1 }]
+        expect(catch_up).to be_empty
+        expect(Ghostnode::AdultReportWorker.new.perform(report.id)).to be_nil
+        expect(requests).to be_empty
+      end
+
+      it 'stops at an older website and sends the state again when it is up to date' do
+        reports = [server_report([marked_post]), server_report([open_post])]
+        later(*reports)
+        old_site
+        expect(catch_up).to eq [{ 'rid' => reports.first.id, 'cnt' => 1, 'done' => 0, 'urg' => 1 }, { 'rid' => reports.first.id, 'cnt' => 1 }]
+        site_back
+        expect(catch_up.pluck('rid', 'urg')).to eq(reports.map { |report| [report.id, 1] })
+        expect(catch_up).to be_empty
+      end
+
+      it 'leaves new reports to the normal job, skips one that is refused and does not touch unsent reports of people' do
+        fresh = server_report([marked_post])
+        first, second = Array.new(2) { server_report([marked_post]) }
+        later(first, second, make_report([open_post]), make_report([marked_post]))
+        stub_site do |act, body|
+          requests << body
+          body['rid'] == first.id ? [500, { 'ok' => false, 'error' => 'internal' }] : { 'ok' => true, 'act' => act }
+        end
+        expect(catch_up.pluck('rid')).to eq [first.id, second.id]
+        later(fresh)
+        expect(catch_up.pluck('rid')).to eq [fresh.id, first.id].sort
+      end
+
+      it 'logs no numbers' do
+        report = server_report([marked_post])
+        later(report)
+        site_away
+        allow(Rails.logger).to receive(:warn)
+        Ghostnode::AdultReportCatchupWorker.new.perform
+        expect(Rails.logger).to have_received(:warn).with('ghostnode reports: catch-up stopped (Ghostnode::SiteApi::Unreachable)')
+      end
+
+      it 'is part of the schedule' do
+        schedule = YAML.load_file(Rails.root.join('config', 'sidekiq.yml'), permitted_classes: [Symbol])
+        expect(schedule.dig(:scheduler, :schedule, 'ghostnode_adult_report_catchup', 'class')).to eq 'Ghostnode::AdultReportCatchupWorker'
+      end
+    end
+
     it 'shows a moderator without the gate no marked post, no count and the neutral note' do
       report = make_report([marked_post, open_post])
       admin = moderator(adult_subs: %w(42))

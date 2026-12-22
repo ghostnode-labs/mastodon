@@ -637,3 +637,11 @@ the post back as it was, decided posts are not held again, reports of removed co
 `Ghostnode::MinorHold::KeepHeld` is prepended to `Scheduler::UserCleanupScheduler` (same loop, without posts that wait for a decision -
 compare it when upstream changes `clean_discarded_statuses!`). `adult_mark.rb`, `adult_replies_worker.rb`: a late mark does not touch
 replies of other local people and never deletes their quotes on other servers.
+
+Report notice (2026-12-22): the website also gets open/resolved and "filed by the server" (`adult_reports.rb`,
+`app/workers/ghostnode/adult_report_worker.rb`). New own file: `app/workers/ghostnode/adult_report_catchup_worker.rb` (sends what the
+website has not confirmed yet).
+
+| File | Date | What / why |
+| --- | --- | --- |
+| `config/sidekiq.yml` | 2026-12-22 | scheduler entry `ghostnode_adult_report_catchup` (report notices the website has not confirmed) |
