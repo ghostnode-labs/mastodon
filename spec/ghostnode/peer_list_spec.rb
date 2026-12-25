@@ -133,7 +133,7 @@ RSpec.describe Ghostnode::PeerList, :ghostnode do
     Ghostnode::PrivateMedia.sync_status(status)
     picture = list['items'].first['media'].first
     expect(picture['alt']).to eq 'a tree'
-    expect(picture['path']).to match(%r{\A/gn/m/#{media.id}/f/small/[0-9]+/#{viewer.account.id}/[A-Za-z0-9_-]{43}\z})
+    expect(picture['path']).to match(%r{\A/gn/m/#{media.id}/f/(small|original)/[0-9]+/#{viewer.account.id}/[A-Za-z0-9_-]{43}\z})
     media.update_columns(ghostnode_private: false)
     expect(list['items'].first['media']).to eq []
   end

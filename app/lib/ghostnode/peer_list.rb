@@ -133,11 +133,19 @@ module Ghostnode
         end
         next unless pictures.size < MAX_PICTURES && media.ghostnode_private? && media.file.present?
 
-        meta = media.file.meta&.dig(PICTURE_STYLE) || {}
+        style = picture_style(media)
+        next unless style
+
+        meta = media.file.meta&.dig(style) || {}
         pictures << { 'w' => meta['width'].to_i, 'h' => meta['height'].to_i, 'alt' => media.description.to_s[0, ALT_CHARS],
-                      'path' => Ghostnode::PrivateMedia.path(media, 'f', PICTURE_STYLE, viewer) }
+                      'path' => Ghostnode::PrivateMedia.path(media, 'f', style, viewer) }
       end
       [pictures, video]
+    end
+
+    # the preview picture, else the original; nil = neither file is there
+    def picture_style(media)
+      [PICTURE_STYLE, 'original'].find { |style| File.file?(media.file.path(style.to_sym).to_s) }
     end
   end
 end
