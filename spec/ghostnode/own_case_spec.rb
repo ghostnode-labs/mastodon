@@ -164,7 +164,7 @@ RSpec.describe Ghostnode::OwnCase, :ghostnode, type: :request do
 
     it 'knows the other GhostIDs of the same person' do
       stub_website(website.merge('ids' => %w(61 62)))
-      expect(Ghostnode::OwnCase.about?(reported.account_id, other)).to be true
+      expect(described_class.about?(reported.account_id, other)).to be true
     end
   end
 
