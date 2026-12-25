@@ -18,7 +18,7 @@ class Admin::Reports::ActionsController < Admin::BaseController
   private
 
   def set_report
-    @report = Report.find(params[:report_id])
+    @report = Ghostnode::OwnCase.reports(Report, current_user).find(params[:report_id])   # GHOSTNODE: not one's own matter, see Ghostnode::OwnCase
   end
 
   def set_account

@@ -52,7 +52,7 @@ module Admin
     private
 
     def filtered_reports
-      ReportFilter.new(filter_params).results.order(id: :desc).includes(:account, :target_account, :collections)
+      Ghostnode::OwnCase.reports(ReportFilter.new(filter_params).results, current_user).order(id: :desc).includes(:account, :target_account, :collections)
     end
 
     def filter_params
@@ -60,7 +60,7 @@ module Admin
     end
 
     def set_report
-      @report = Report.includes(collections: :accepted_collection_items).find(params[:id])
+      @report = Ghostnode::OwnCase.reports(Report.includes(collections: :accepted_collection_items), current_user).find(params[:id])   # GHOSTNODE: not one's own matter, see Ghostnode::OwnCase
     end
   end
 end

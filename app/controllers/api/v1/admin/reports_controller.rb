@@ -76,11 +76,11 @@ class Api::V1::Admin::ReportsController < Api::BaseController
   end
 
   def set_report
-    @report = Report.find(params[:id])
+    @report = Ghostnode::OwnCase.reports(Report, current_user).find(params[:id])   # GHOSTNODE: not one's own matter, see Ghostnode::OwnCase
   end
 
   def filtered_reports
-    ReportFilter.new(filter_params).results
+    Ghostnode::OwnCase.reports(ReportFilter.new(filter_params).results, current_user)
   end
 
   def report_params

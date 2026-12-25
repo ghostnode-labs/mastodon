@@ -46,7 +46,7 @@ class ReportService < BaseService
   def notify_staff!
     return if @report.unresolved_siblings?
 
-    User.those_who_can(:manage_reports).includes(:account).find_each do |u|
+    Ghostnode::OwnCase.recipients(@report.target_account_id).each do |u| # GHOSTNODE: not the reported person
       LocalNotificationWorker.perform_async(u.account_id, @report.id, 'Report', 'admin.report')
       AdminMailer.with(recipient: u.account).new_report(@report).deliver_later if u.allows_report_emails?
     end

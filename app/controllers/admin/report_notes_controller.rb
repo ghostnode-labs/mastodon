@@ -7,6 +7,8 @@ module Admin
     def create
       authorize :report_note, :create?
 
+      ghostnode_refuse_own(Report.find_by(id: resource_params[:report_id])) # GHOSTNODE: not one's own matter
+
       @report_note = current_account.report_notes.new(resource_params)
       @report      = @report_note.report
 
@@ -55,6 +57,11 @@ module Admin
 
     def set_report_note
       @report_note = ReportNote.find(params[:id])
+      ghostnode_refuse_own(@report_note.report) # GHOSTNODE: not one's own matter
+    end
+
+    def ghostnode_refuse_own(report)
+      raise ActiveRecord::RecordNotFound if report && Ghostnode::OwnCase.about?(report.target_account_id, current_user)
     end
   end
 end

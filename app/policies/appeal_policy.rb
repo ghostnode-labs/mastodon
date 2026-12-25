@@ -10,10 +10,16 @@ class AppealPolicy < ApplicationPolicy
   end
 
   def approve?
-    record.pending? && role.can?(:manage_appeals)
+    record.pending? && role.can?(:manage_appeals) && !ghostnode_own? # GHOSTNODE: see Ghostnode::OwnCase
   end
 
   def reject?
-    record.pending? && role.can?(:manage_appeals)
+    record.pending? && role.can?(:manage_appeals) && !ghostnode_own? # GHOSTNODE
+  end
+
+  private
+
+  def ghostnode_own?
+    Ghostnode::OwnCase.about?(record.account_id, current_user)
   end
 end

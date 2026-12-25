@@ -6,6 +6,7 @@ class Api::V1::Admin::AccountActionsController < Api::BaseController
 
   before_action -> { authorize_if_got_token! :'admin:write', :'admin:write:accounts' }
   before_action :set_account
+  before_action :ghostnode_refuse_own # GHOSTNODE: not a report about oneself, see Ghostnode::OwnCase
 
   after_action :verify_authorized
 
@@ -24,6 +25,11 @@ class Api::V1::Admin::AccountActionsController < Api::BaseController
 
   def set_account
     @account = Account.find(params[:account_id])
+  end
+
+  def ghostnode_refuse_own
+    report = Report.find_by(id: params[:report_id]) if params[:report_id].present?
+    not_found if report && Ghostnode::OwnCase.about?(report.target_account_id, current_user)
   end
 
   def resource_params

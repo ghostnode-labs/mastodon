@@ -135,7 +135,7 @@ module Ghostnode
 
       report = Report.create!(account: Account.representative, target_account: status.account, status_ids: [status.id],
                               category: level == :normal ? 'other' : 'legal', comment: comment_for(level))
-      User.those_who_can(:manage_reports).includes(:account).find_each do |user|
+      Ghostnode::OwnCase.recipients(status.account_id).each do |user|
         LocalNotificationWorker.perform_async(user.account_id, report.id, 'Report', 'admin.report')
         AdminMailer.with(recipient: user.account).new_report(report).deliver_later if level != :normal && user.allows_report_emails?
       end

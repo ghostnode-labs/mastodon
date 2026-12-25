@@ -677,6 +677,19 @@ puts a reported post into the report queue here. No upstream file changed.
 | `app/lib/ghostnode/private_media.rb` | 2026-12-25 | (own file) every fetch checks the author, blocks and visibility again (staff with a report on the post keep access); lifetime of an address at most 300 s |
 | `app/lib/ghostnode/site_api.rb` | 2026-12-25 | (own file) `peer.list`, `peer.report`, `peer.drop` accepted on `/siteapi` |
 | `app/lib/ghostnode/peer_report.rb`, `app/lib/ghostnode/minor_hold.rb`, `config/locales/ghostnode.{de,en,fr,ja}.yml` | 2026-12-25 | (own files) `peer.release`; three levels of a report from the website; `MinorHold.restore!` split out of `release!`; posts are looked up by number + local only |
+| `app/controllers/admin/reports_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/report_notes_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/statuses_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/reports/actions_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/accounts/moderation_actions_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/disputes/appeals_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/api/v1/admin/reports_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/controllers/api/v1/admin/account_actions_controller.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/policies/report_policy.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/policies/appeal_policy.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/policies/admin/status_policy.rb` | 2026-12-25 | a report about the own account and an own appeal are not found by that person (`Ghostnode::OwnCase`) |
+| `app/services/report_service.rb` | 2026-12-25 | the reported person is not notified about a report on themselves |
+| `app/lib/ghostnode/own_case.rb` | 2026-12-25 | (new, own) who is exempt, own matters left out, recipients of report notices |
 | `app/lib/ghostnode/site_events.rb` | 2026-12-25 | (own file) hands these calls to their modules |
 | `config/initializers/ghostnode_gate.rb` | 2026-12-25 | (own file) the parameters `subs` and `viewer` are filtered from the request log |
 | `spec/ghostnode/peer_list_spec.rb` | 2026-12-25 | (new, own) |

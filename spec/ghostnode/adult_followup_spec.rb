@@ -329,7 +329,7 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
       expect(body['act']).to eq 'report.adult'
       expect(body['rid']).to eq report.id
       expect(body['cnt']).to eq 1
-      expect(body.keys.sort).to eq %w(act cnt done n rid t ts)
+      expect(body.keys.sort).to eq %w(act cnt done n rid sub t ts)
       expect(body['done']).to eq 0
       expect(body.to_json).to_not include(marker)
       expect(a_request(:post, site_url).with { |request| Ghostnode::SiteApi.sig_ok?(request.body, request.headers['X-Gn-Sig'], site_key(Ghostnode::SiteApi::CTX_TO_SITE)) }).to have_been_made
@@ -416,7 +416,7 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
         body.key?('done') || body.key?('urg') ? [400, { 'ok' => false, 'error' => 'bad_payload' }] : { 'ok' => true }
       end
       Ghostnode::AdultReportWorker.new.perform(report.id)
-      expect(requests.size).to eq 2
+      expect(requests.size).to eq 3 # with the GhostID, without it, without the newer fields
       expect(requests.last.keys.sort).to eq %w(act cnt n rid t ts)
     end
 
@@ -527,7 +527,8 @@ RSpec.describe 'Ghostnode marked posts: follow-up', :ghostnode, type: :request d
         reports = [server_report([marked_post]), server_report([open_post])]
         later(*reports)
         old_site
-        expect(catch_up).to eq [{ 'rid' => reports.first.id, 'cnt' => 1, 'done' => 0, 'urg' => 1 }, { 'rid' => reports.first.id, 'cnt' => 1 }]
+        full = { 'rid' => reports.first.id, 'cnt' => 1, 'done' => 0, 'urg' => 1 }
+        expect(catch_up).to eq [full, full, { 'rid' => reports.first.id, 'cnt' => 1 }] # with and without the GhostID, then the oldest form
         site_back
         expect(catch_up.pluck('rid', 'urg')).to eq(reports.map { |report| [report.id, 1] })
         expect(catch_up).to be_empty

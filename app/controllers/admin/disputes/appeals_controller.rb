@@ -28,7 +28,7 @@ class Admin::Disputes::AppealsController < Admin::BaseController
   private
 
   def filtered_appeals
-    Admin::AppealFilter.new(filter_params.with_defaults(status: 'pending')).results.includes(strike: :account)
+    Ghostnode::OwnCase.appeals(Admin::AppealFilter.new(filter_params.with_defaults(status: 'pending')).results, current_user).includes(strike: :account)
   end
 
   def filter_params
@@ -36,6 +36,6 @@ class Admin::Disputes::AppealsController < Admin::BaseController
   end
 
   def set_appeal
-    @appeal = Appeal.find(params[:id])
+    @appeal = Ghostnode::OwnCase.appeals(Appeal, current_user).find(params[:id])   # GHOSTNODE: not one's own matter, see Ghostnode::OwnCase
   end
 end

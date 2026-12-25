@@ -94,7 +94,7 @@ class Admin::Accounts::ModerationActionsController < Admin::BaseController
   def set_report
     return unless with_report?
 
-    @report = Report.find(report_id)
+    @report = Ghostnode::OwnCase.reports(Report, current_user).find(report_id)   # GHOSTNODE: not one's own matter, see Ghostnode::OwnCase
   end
 
   def report_id

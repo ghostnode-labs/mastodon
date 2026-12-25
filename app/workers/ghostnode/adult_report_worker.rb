@@ -37,7 +37,7 @@ class Ghostnode::AdultReportWorker
     done = report.action_taken?
     # only a resolved report may carry 0; a report of the server always counts at least 1
     count = 1 if count.zero? && (urgent || !done)
-    confirmed = deliver(report.id, count, done, urgent)
+    confirmed = deliver(report.id, count, done, urgent, sub: reported_sub(report))
 
     # resolved or reopened while the notice was on its way: send the new state once more
     requeue = Report.where(id: report.id).pick(:action_taken_at).present? != done
@@ -47,6 +47,13 @@ class Ghostnode::AdultReportWorker
 
   private
 
+  # the GhostID of the reported person (local accounts only), so that the website can leave the entry out for exactly them;
+  # it only ever goes server to server in the signed call
+  def reported_sub(report)
+    account = report.target_account
+    account&.local? ? Ghostnode::Gate.sub_for(account.user) : nil
+  end
+
   # removed together with an account: nobody can resolve it any more
   def close_missing(rid)
     return unless RedisConnection.with { |redis| redis.hexists(STATE_KEY, rid.to_s) } && Ghostnode::SiteApi.configured?
@@ -54,13 +61,14 @@ class Ghostnode::AdultReportWorker
     deliver(rid, 0, true, false)
   end
 
-  def deliver(rid, count, done, urgent)
+  def deliver(rid, count, done, urgent, sub: nil)
     payload = { 'rid' => rid, 'cnt' => count, 'done' => done ? 1 : 0 }
     payload['urg'] = 1 if urgent
+    payload['sub'] = sub if sub
     RedisConnection.with { |redis| redis.hset(STATE_KEY, rid.to_s, 'sent') }
 
     begin
-      call_site(payload)
+      call_site_without_sub_if_old(payload)
     rescue Ghostnode::SiteApi::Rejected => e
       raise unless e.message.include?('(bad_payload)')
 
@@ -75,6 +83,15 @@ class Ghostnode::AdultReportWorker
     remember(rid)
     RedisConnection.with { |redis| done ? redis.hdel(STATE_KEY, rid.to_s) : redis.hset(STATE_KEY, rid.to_s, 'open') }
     true
+  end
+
+  # a website that does not know the GhostID field yet: the same notice without it
+  def call_site_without_sub_if_old(payload)
+    call_site(payload)
+  rescue Ghostnode::SiteApi::Rejected => e
+    raise unless payload.key?('sub') && e.message.include?('(bad_payload)')
+
+    call_site(payload.except('sub'))
   end
 
   def call_site(payload)

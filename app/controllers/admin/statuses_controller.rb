@@ -5,6 +5,7 @@ module Admin
     before_action :set_account
     before_action :set_statuses, except: :show
     before_action :set_status, only: :show
+    before_action :ghostnode_refuse_own, only: :batch # GHOSTNODE: not one's own posts or reports, see Ghostnode::OwnCase
 
     PER_PAGE = 20
 
@@ -51,6 +52,12 @@ module Admin
       else
         admin_account_statuses_path(params[:account_id], current_params)
       end
+    end
+
+    def ghostnode_refuse_own
+      report = Report.find_by(id: params[:report_id]) if params[:report_id].present?
+      own = [@account.id, report&.target_account_id].compact.any? { |id| Ghostnode::OwnCase.about?(id, current_user) }
+      raise ActiveRecord::RecordNotFound if own
     end
 
     def set_account

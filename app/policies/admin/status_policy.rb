@@ -10,11 +10,11 @@ class Admin::StatusPolicy < ApplicationPolicy
   end
 
   def destroy?
-    role.can?(:manage_reports)
+    role.can?(:manage_reports) && !ghostnode_own? # GHOSTNODE: see Ghostnode::OwnCase
   end
 
   def update?
-    role.can?(:manage_reports)
+    role.can?(:manage_reports) && !ghostnode_own? # GHOSTNODE
   end
 
   def review?
@@ -22,6 +22,10 @@ class Admin::StatusPolicy < ApplicationPolicy
   end
 
   private
+
+  def ghostnode_own?
+    record.respond_to?(:account_id) && Ghostnode::OwnCase.about?(record.account_id, current_user)
+  end
 
   def eligible_to_show?
     record.distributable? || record.reported? || viewable_through_normal_policy?

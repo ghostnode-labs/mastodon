@@ -124,15 +124,16 @@ module Ghostnode
         comment: I18n.t('ghostnode.held.report_comment')
       )
       tell_author(status, :held)
-      User.those_who_can(:manage_reports).includes(:account).find_each do |user|
+      Ghostnode::OwnCase.recipients(status.account_id).each do |user|
         LocalNotificationWorker.perform_async(user.account_id, report.id, 'Report', 'admin.report')
         AdminMailer.with(recipient: user.account).new_report(report).deliver_later if user.allows_report_emails?
       end
     end
 
-    # who may decide: report rights and the gate (fresh answer)
-    def may_decide?(user)
-      !user.nil? && user.role.can?(:manage_reports) && Ghostnode::Gate.adult?(user.account)
+    # who may decide: report rights and the gate (fresh answer) - never about a post of their own (Ghostnode::OwnCase)
+    def may_decide?(user, status = nil)
+      !user.nil? && user.role.can?(:manage_reports) && Ghostnode::Gate.adult?(user.account) &&
+        (status.nil? || !Ghostnode::OwnCase.about?(status.account_id, user))
     end
 
     # a neutral mail to the author: no content, only when the post was written
@@ -176,7 +177,7 @@ module Ghostnode
     end
 
     def release!(status, by:)
-      raise NotAllowed unless may_decide?(by)
+      raise NotAllowed unless may_decide?(by, status)
 
       restore!(status, by: by)
     end
@@ -210,7 +211,7 @@ module Ghostnode
     end
 
     def delete!(status, by:)
-      raise NotAllowed unless may_decide?(by)
+      raise NotAllowed unless may_decide?(by, status)
 
       Ghostnode::AdultView.internal { RemoveStatusService.new.call(status, immediate: true) }
       RedisConnection.with { |redis| redis.del(unmarked_key(status.id)) }
