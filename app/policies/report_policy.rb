@@ -16,6 +16,6 @@ class ReportPolicy < ApplicationPolicy
   private
 
   def ghostnode_own?
-    record.is_a?(Report) && Ghostnode::OwnCase.about?(record.target_account_id, current_user)
+    record.is_a?(Report) && Ghostnode::OwnCase.report?(record, current_user)
   end
 end

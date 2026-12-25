@@ -144,4 +144,55 @@ RSpec.describe Ghostnode::OwnCase, :ghostnode, type: :request do
     expect(Ghostnode::AdultReportWorker.new.perform(report.id)).to be true
     expect(sent.last).to eq('rid' => report.id, 'urg' => 1)
   end
+
+  context 'with further matters of one\'s own' do
+    before { sign_in reported }
+
+    it 'does not lift measures against the own account or write notes about oneself' do
+      reported.account.sensitize!
+      post "/admin/accounts/#{reported.account_id}/unsensitive"
+      expect(response).to have_http_status(403)
+      expect(reported.account.reload.sensitized?).to be true
+      post '/admin/account_moderation_notes', params: { account_moderation_note: { target_account_id: reported.account_id, content: 'x' } }
+      expect(response).to have_http_status(404)
+    end
+
+    it 'does not run collection actions on the own account' do
+      post "/admin/accounts/#{reported.account_id}/collections/batch", params: { admin_collection_batch_action: { collection_ids: [1] }, report: '1' }
+      expect(response).to have_http_status(404)
+    end
+
+    it 'knows the other GhostIDs of the same person' do
+      stub_website(website.merge('ids' => %w(61 62)))
+      expect(Ghostnode::OwnCase.about?(reported.account_id, other)).to be true
+    end
+  end
+
+  context 'with a report of the website' do
+    let(:plain) { Fabricate(:status, account: ghostnode_user(sub: '63').account, text: 'y') }
+    let(:web_report) do
+      Ghostnode::PeerReport.report('id' => plain.id.to_s, 'hide' => true, 'urgent' => true, 'by' => ['62'])
+      Report.find_by!(target_account: plain.account)
+    end
+
+    it 'keeps the one who reported it out of the case' do
+      web_report
+      sign_in other
+      get "/admin/reports/#{web_report.id}"
+      expect(response).to have_http_status(404)
+      delete "/admin/held_posts/#{plain.id}"
+      expect(response).to have_http_status(404)
+    end
+
+    it 'is only removed on the decision of the website' do
+      web_report
+      sign_in reported
+      delete "/admin/held_posts/#{plain.id}"
+      expect(response).to have_http_status(403)
+      post "/admin/accounts/#{plain.account_id}/action", params: { admin_account_action: { report_id: web_report.id, type: 'delete' } }
+      expect(response).to have_http_status(403)
+      expect(Status.unscoped.find_by(id: plain.id)).to be_present
+      expect(web_report.reload.action_taken?).to be false
+    end
+  end
 end

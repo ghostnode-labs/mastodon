@@ -22,7 +22,7 @@ class AccountPolicy < ApplicationPolicy
   end
 
   def unsuspend?
-    role.can?(:manage_users) && record.suspension_origin_local?
+    role.can?(:manage_users) && record.suspension_origin_local? && !ghostnode_own?
   end
 
   def sensitive?
@@ -30,7 +30,7 @@ class AccountPolicy < ApplicationPolicy
   end
 
   def unsensitive?
-    role.can?(:manage_users)
+    role.can?(:manage_users) && !ghostnode_own?
   end
 
   def silence?
@@ -38,7 +38,7 @@ class AccountPolicy < ApplicationPolicy
   end
 
   def unsilence?
-    role.can?(:manage_users)
+    role.can?(:manage_users) && !ghostnode_own?
   end
 
   def redownload?
@@ -75,5 +75,12 @@ class AccountPolicy < ApplicationPolicy
 
   def index_featured_in_collections?
     current_account.id == record.id
+  end
+
+  private
+
+  # GhostNode: nobody lifts a measure against the own account (Ghostnode::OwnCase)
+  def ghostnode_own?
+    Ghostnode::OwnCase.about?(record.id, current_account&.user)
   end
 end

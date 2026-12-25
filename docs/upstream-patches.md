@@ -697,3 +697,8 @@ puts a reported post into the report queue here. No upstream file changed.
 | `spec/ghostnode/peer_report_spec.rb` | 2026-12-25 | (new, own) |
 | `spec/ghostnode/private_media_spec.rb` | 2026-12-25 | (own spec) state at the time of the fetch, shorter lifetime |
 | `spec/ghostnode/minor_limit_spec.rb` | 2026-12-25 | (own spec) the neutral mail is checked in what is read, not in random headers |
+| `app/controllers/admin/account_moderation_notes_controller.rb` | 2026-12-25 | no notes about oneself (`Ghostnode::OwnCase`) |
+| `app/controllers/admin/accounts_controller.rb` | 2026-12-25 | moderation notes about oneself are not shown |
+| `app/controllers/admin/collections_controller.rb` | 2026-12-25 | batch actions on the own account are not found |
+| `app/models/admin/moderation_action.rb` | 2026-12-25 | posts under an open report of the website are only removed on its decision (`Ghostnode::MinorHold.locked?`) |
+| `app/policies/account_policy.rb` | 2026-12-25 | nobody lifts a suspension, silencing or sensitive mark of the own account |

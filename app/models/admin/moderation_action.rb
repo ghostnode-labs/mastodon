@@ -40,6 +40,9 @@ class Admin::ModerationAction < Admin::BaseAction
   end
 
   def handle_delete!
+    # GhostNode: what the website reported is only removed on its decision
+    raise Mastodon::NotPermittedError if Ghostnode::MinorHold.locked?(status_ids, current_account.user)
+
     statuses.each { |status| authorize([:admin, status], :destroy?) }
     collections.each { |collection| authorize([:admin, collection], :destroy?) }
 

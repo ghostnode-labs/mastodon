@@ -8,6 +8,7 @@ module Admin
       authorize AccountModerationNote, :create?
 
       @account_moderation_note = current_account.account_moderation_notes.new(resource_params)
+      ghostnode_refuse_own(@account_moderation_note.target_account_id)
 
       if @account_moderation_note.save
         redirect_to admin_account_path(@account_moderation_note.target_account_id), notice: I18n.t('admin.account_moderation_notes.created_msg')
@@ -22,11 +23,17 @@ module Admin
 
     def destroy
       authorize @account_moderation_note, :destroy?
+      ghostnode_refuse_own(@account_moderation_note.target_account_id)
       @account_moderation_note.destroy!
       redirect_to admin_account_path(@account_moderation_note.target_account_id), notice: I18n.t('admin.account_moderation_notes.destroyed_msg')
     end
 
     private
+
+    # GhostNode: notes about oneself do not exist for that person (Ghostnode::OwnCase)
+    def ghostnode_refuse_own(account_id)
+      raise ActiveRecord::RecordNotFound if Ghostnode::OwnCase.about?(account_id, current_user)
+    end
 
     def resource_params
       params

@@ -5,6 +5,7 @@ module Admin
     before_action :set_account
     before_action :set_collection, only: :show
     before_action :set_collections, except: :show
+    before_action :ghostnode_refuse_own, only: :batch # GhostNode: before the action, "batch" redirects in "ensure"
 
     PER_PAGE = 20
 
@@ -30,6 +31,11 @@ module Admin
     end
 
     private
+
+    def ghostnode_refuse_own
+      report = Report.find_by(id: params[:report_id])
+      raise ActiveRecord::RecordNotFound if Ghostnode::OwnCase.about?(@account.id, current_user) || (report && Ghostnode::OwnCase.report?(report, current_user))
+    end
 
     def after_create_redirect_path
       report_id = @collections_batch_action&.report_id || params[:report_id]

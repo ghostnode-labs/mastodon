@@ -282,7 +282,7 @@ module Ghostnode
         return nil unless answer['ok'] == true
 
         note_site_ok!
-        data = answer.slice('found', 'active', 'banned', 'deleted', 'username', 'display', 'locale', 'roles', 'perms', 'level', 'root', 'twofa_ok').merge('at' => now)
+        data = answer.slice('found', 'active', 'banned', 'deleted', 'username', 'display', 'locale', 'roles', 'perms', 'level', 'root', 'ids', 'twofa_ok').merge('at' => now)
         write_json(key, data, 120)
         data
       rescue SiteApi::Error

@@ -124,7 +124,7 @@ module Ghostnode
         comment: I18n.t('ghostnode.held.report_comment')
       )
       tell_author(status, :held)
-      Ghostnode::OwnCase.recipients(status.account_id).each do |user|
+      Ghostnode::OwnCase.recipients(status.account_id, [status.id]).each do |user|
         LocalNotificationWorker.perform_async(user.account_id, report.id, 'Report', 'admin.report')
         AdminMailer.with(recipient: user.account).new_report(report).deliver_later if user.allows_report_emails?
       end
@@ -133,7 +133,23 @@ module Ghostnode
     # who may decide: report rights and the gate (fresh answer) - never about a post of their own (Ghostnode::OwnCase)
     def may_decide?(user, status = nil)
       !user.nil? && user.role.can?(:manage_reports) && Ghostnode::Gate.adult?(user.account) &&
-        (status.nil? || !Ghostnode::OwnCase.about?(status.account_id, user))
+        (status.nil? || !own_matter?(status, user))
+    end
+
+    # the own post, or one this person reported on the website
+    def own_matter?(status, user)
+      return true if Ghostnode::OwnCase.about?(status.account_id, user)
+
+      Ghostnode::Gate.enabled? && !Ghostnode::OwnCase.exempt?(user) && Ghostnode::OwnCase.reported_by(user).include?(status.id)
+    end
+
+    # is one of these posts under an open report of the website? Then only the website decides about removing it
+    # (Ghostnode::PeerReport "peer.drop"); the owner and RootAdmins are exempt.
+    def locked?(status_ids, user)
+      return false unless Ghostnode::Gate.enabled? && !Ghostnode::OwnCase.exempt?(user)
+
+      own_reports.unresolved.where('status_ids && ARRAY[?]::bigint[]', Array(status_ids))
+        .exists?(['comment LIKE ? OR comment LIKE ?', "#{Report.sanitize_sql_like(Ghostnode::PeerReport::SITE_HELD)}%", "#{Report.sanitize_sql_like(Ghostnode::PeerReport::SITE_MARK)}%"])
     end
 
     # a neutral mail to the author: no content, only when the post was written
@@ -211,7 +227,7 @@ module Ghostnode
     end
 
     def delete!(status, by:)
-      raise NotAllowed unless may_decide?(by, status)
+      raise NotAllowed unless may_decide?(by, status) && !locked?([status.id], by)
 
       Ghostnode::AdultView.internal { RemoveStatusService.new.call(status, immediate: true) }
       RedisConnection.with { |redis| redis.del(unmarked_key(status.id)) }

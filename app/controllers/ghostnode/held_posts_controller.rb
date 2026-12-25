@@ -27,7 +27,7 @@ module Ghostnode
 
       @status = Status.unscoped.where(local: true).where.not(deleted_at: nil).find(params[:id])
       # a post of one's own: the same answer as for one that does not exist
-      not_found unless Ghostnode::MinorHold.reported?(@status.id) && !Ghostnode::OwnCase.about?(@status.account_id, current_user)
+      not_found unless Ghostnode::MinorHold.reported?(@status.id) && Ghostnode::MinorHold.may_decide?(current_user, @status)
     end
   end
 end

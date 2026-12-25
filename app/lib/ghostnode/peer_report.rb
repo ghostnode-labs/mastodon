@@ -36,6 +36,7 @@ module Ghostnode
       status = find(id)
       return { 'found' => false } if status.nil?
 
+      remember_reporters(status.id, params['by'])
       Ghostnode::AdultView.internal do
         proof = proof_of(status)
         if hide && !status.discarded?
@@ -45,6 +46,13 @@ module Ghostnode
           file_report(status, hide || urgent ? :urgent : :normal)
         end
         { 'found' => true }.merge(proof)
+      end
+    end
+
+    # who reported it on the website (GhostIDs, server to server only): that person does not handle it here
+    def remember_reporters(status_id, subs)
+      Array(subs).first(50).grep(String).grep(Ghostnode::Gate::SUB_RE).each do |sub|
+        RedisConnection.with { |redis| redis.sadd(Ghostnode::OwnCase.reporter_key(sub), status_id) }
       end
     end
 
@@ -135,7 +143,7 @@ module Ghostnode
 
       report = Report.create!(account: Account.representative, target_account: status.account, status_ids: [status.id],
                               category: level == :normal ? 'other' : 'legal', comment: comment_for(level))
-      Ghostnode::OwnCase.recipients(status.account_id).each do |user|
+      Ghostnode::OwnCase.recipients(status.account_id, [status.id]).each do |user|
         LocalNotificationWorker.perform_async(user.account_id, report.id, 'Report', 'admin.report')
         AdminMailer.with(recipient: user.account).new_report(report).deliver_later if level != :normal && user.allows_report_emails?
       end
