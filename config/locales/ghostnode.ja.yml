@@ -15,6 +15,8 @@ ja:
       release: "公開に戻す"
       removed_note: "固定の制限を超えたため削除しました。元の投稿のアドレス: %{address}"
       report_comment: "至急ご確認ください。判断されるまで投稿は非表示です。"
+      site_comment: "ウェブサイトから通報されました。お時間のあるときにご確認ください。"
+      urgent_comment: "至急ご確認ください。ウェブサイトから通報されました。投稿は表示されたままです。"
       waiting: "投稿 %{id} は非表示で、判断を待っています。"
     locked_option: "年齢確認済みの場合のみ利用できます"
     neutral_notice:

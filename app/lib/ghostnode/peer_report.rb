@@ -3,59 +3,104 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 #
-# GhostNode: signed calls "peer.report" and "peer.drop" of the website API (website -> GhostSocials, stage X4; see
+# GhostNode: signed calls "peer.report", "peer.release" and "peer.drop" of the website API (website -> GhostSocials, stage X4; see
 # Ghostnode::SiteApi). Somebody reported a post on the website: it goes into the report queue here, with the server as reporter,
 # so that the author cannot remove it for good before somebody has decided (a reported post is only hidden on deletion). Own code.
 #
-#   peer.report {id, hide}  only local marked posts. hide: hidden for everybody at once (Ghostnode::MinorHold.hold!), else only
-#                           reported. Answers what proves the post without copying it: SHA-256, type and size of every original
-#                           file, the time of the post and the GhostID of the author.
-#   peer.drop {id}          removes a post for good that was held by such a report (files included) and closes the report.
-# No content leaves in either answer; logs carry numbers only.
+#   peer.report {id, hide, urgent}  local posts by number (also when the 18+ mark is gone meanwhile). hide: hidden for everybody
+#                           at once (Ghostnode::MinorHold.hold!) with an urgent report. urgent without hide: urgent report, the post
+#                           stays visible. Neither: an ordinary report. Answers what proves the post without copying it: SHA-256,
+#                           type and size of every original file, the time of the post and the GhostID of the author.
+#   peer.release {id}       the website decided "no violation": undoes a hiding that this call did. A post that GhostSocials hid
+#                           itself stays hidden (released: false).
+#   peer.drop {id}          removes a post for good that is held by such a report (files included) and closes the report. A post
+#                           that was released here is never removed (released: true); a post that is gone says found: false.
+# No content leaves in any answer; logs carry numbers only.
 module Ghostnode
   module PeerReport
     ID_RE = /\A[1-9][0-9]{0,18}\z/
+    # first words of the comment of a report under which the website hid the post (only those can be released from there)
+    SITE_HELD = '[Webseite]'
+    DROPPED_TTL = 60.days.to_i
 
     module_function
 
     def report(params)
-      status = find(params)
+      id = number(params)
       hide = params['hide']
-      raise Ghostnode::SiteEvents::BadRequest, 'bad_hide' unless [true, false].include?(hide)
+      urgent = params.fetch('urgent', hide)
+      raise Ghostnode::SiteEvents::BadRequest, 'bad_hide' unless [true, false].include?(hide) && [true, false].include?(urgent)
+
+      status = find(id)
       return { 'found' => false } if status.nil?
 
       Ghostnode::AdultView.internal do
         proof = proof_of(status)
         if hide && !status.discarded?
+          file_report(status, :held) # before hiding: the worker of hold! then finds this report and files no second one
           Ghostnode::MinorHold.hold!(status)
         else
-          file_report(status)
+          file_report(status, hide || urgent ? :urgent : :normal)
         end
         { 'found' => true }.merge(proof)
       end
     end
 
+    def release(params)
+      status = find(number(params))
+      return { 'released' => true, 'found' => false } if status.nil?
+
+      Ghostnode::AdultView.internal do
+        next { 'released' => true } unless status.discarded?
+
+        held = Ghostnode::MinorHold.own_reports.unresolved.where('? = ANY (status_ids)', status.id).to_a
+        # deleted by the author while reported: nothing of ours hides it
+        next { 'released' => true } if held.empty?
+        next { 'released' => false } unless held.all? { |report| report.comment.start_with?(SITE_HELD) } && !Ghostnode::MinorHold.hit?(status)
+
+        Ghostnode::MinorHold.restore!(status, by: nil)
+        { 'released' => true }
+      end
+    end
+
     def drop(params)
-      status = find(params)
-      return { 'dropped' => true } if status.nil?
+      id = number(params)
+      status = find(id)
+      return gone(id) if status.nil?
 
       Ghostnode::AdultView.internal do
         reports = Ghostnode::MinorHold.own_reports.where('? = ANY (status_ids)', status.id)
-        # only what was held by a report of the server, never an ordinary post
-        next { 'dropped' => false } unless status.discarded? && reports.exists?
+        # visible again after a report of the server: somebody here released it
+        next { 'dropped' => false, 'released' => true } if !status.discarded? && reports.resolved.exists? && !reports.unresolved.exists?
+        # only what is held by a report of the server, never an ordinary post
+        next { 'dropped' => false, 'found' => true } unless status.discarded? && reports.exists?
 
         RemoveStatusService.new.call(status, immediate: true)
         reports.unresolved.find_each { |report| report.resolve!(Account.representative) }
-        Ghostnode::Audit.write(action: 'content.drop', target: "status:#{status.id}", sub: nil, level: 'security')
+        RedisConnection.with { |redis| redis.set(dropped_key(id), '1', ex: DROPPED_TTL) }
+        Ghostnode::Audit.write(action: 'content.drop', target: "status:#{id}", sub: nil, level: 'security')
         { 'dropped' => true }
       end
     end
 
-    def find(params)
+    # not here any more: removed by this call before (the answer was lost) or by somebody else
+    def gone(id)
+      RedisConnection.with { |redis| redis.exists?(dropped_key(id)) } ? { 'dropped' => true } : { 'dropped' => false, 'found' => false }
+    end
+
+    def dropped_key(id)
+      "ghostnode:peer:dropped:#{id}"
+    end
+
+    def number(params)
       id = params['id']
       raise Ghostnode::SiteEvents::BadRequest, 'bad_id' unless id.is_a?(String) && ID_RE.match?(id)
 
-      Status.unscoped.find_by(id: id.to_i, local: true, adult_mark: true)
+      id.to_i
+    end
+
+    def find(id)
+      Status.unscoped.find_by(id: id, local: true)
     end
 
     def proof_of(status)
@@ -73,14 +118,34 @@ module Ghostnode
       { 'sha256' => Digest::SHA256.file(path).hexdigest, 'type' => media.file_content_type.to_s[0, 60], 'size' => File.size(path) }
     end
 
-    # a report of the server, like MinorHold.report!, without hiding and without a notice to the author
-    def file_report(status)
-      return if Ghostnode::MinorHold.own_reports.unresolved.exists?(['? = ANY (status_ids)', status.id])
+    # A report of the server. Urgent ones have the category of Ghostnode::MinorHold's own reports, ordinary ones do not.
+    def file_report(status, level)
+      existing = Report.unresolved.where(account_id: Account.representative.id).where('? = ANY (status_ids)', status.id).first
+      return raise_report(existing, level) if existing
 
       report = Report.create!(account: Account.representative, target_account: status.account, status_ids: [status.id],
-                              category: 'legal', comment: I18n.t('ghostnode.held.report_comment'))
+                              category: level == :normal ? 'other' : 'legal', comment: comment_for(level))
       User.those_who_can(:manage_reports).includes(:account).find_each do |user|
         LocalNotificationWorker.perform_async(user.account_id, report.id, 'Report', 'admin.report')
+        AdminMailer.with(recipient: user.account).new_report(report).deliver_later if level != :normal && user.allows_report_emails?
+      end
+      Ghostnode::MinorHold.tell_author(status, :held) if level == :held
+    end
+
+    # a later, more serious call never lowers a report
+    def raise_report(report, level)
+      return if level == :normal || (level == :urgent && report.category == 'legal')
+
+      report.update!(category: 'legal', comment: comment_for(level))
+      Ghostnode::AdultReportWorker.perform_async(report.id)
+      Ghostnode::MinorHold.tell_author(report.statuses.first, :held) if level == :held && report.statuses.first
+    end
+
+    def comment_for(level)
+      case level
+      when :held then "#{SITE_HELD} #{I18n.t('ghostnode.held.report_comment')}"
+      when :urgent then I18n.t('ghostnode.held.urgent_comment')
+      else I18n.t('ghostnode.held.site_comment')
       end
     end
   end

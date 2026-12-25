@@ -61,9 +61,9 @@ RSpec.describe Ghostnode::PeerReport, :ghostnode do
   end
 
   it 'drops only a post held by such a report, files included' do
-    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false)
+    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false, 'found' => true)
     described_class.report('id' => status.id.to_s, 'hide' => false)
-    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false)
+    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false, 'found' => true)
     Sidekiq::Testing.inline! { described_class.report('id' => status.id.to_s, 'hide' => true) }
     path = media.reload.file.path(:original)
     expect(Sidekiq::Testing.inline! { described_class.drop('id' => status.id.to_s) }).to eq('dropped' => true)
@@ -73,17 +73,56 @@ RSpec.describe Ghostnode::PeerReport, :ghostnode do
     expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => true)
   end
 
-  it 'touches no unmarked or foreign post and refuses bad arguments' do
+  def call(extra = {}) = { 'id' => status.id.to_s, 'hide' => false, 'urgent' => false }.merge(extra)
+  def hide! = Sidekiq::Testing.inline! { described_class.report(call('hide' => true, 'urgent' => true)) }
+
+  it 'finds a local post by number even without the mark, but no foreign one, and refuses bad arguments' do
     status.update_columns(adult_mark: false)
-    expect(described_class.report('id' => status.id.to_s, 'hide' => true)).to eq('found' => false)
-    status.update_columns(adult_mark: true, local: false)
-    expect(described_class.report('id' => status.id.to_s, 'hide' => true)).to eq('found' => false)
-    expect { described_class.report('id' => 'x', 'hide' => true) }.to raise_error(Ghostnode::SiteEvents::BadRequest)
-    expect { described_class.report('id' => '1', 'hide' => 'yes') }.to raise_error(Ghostnode::SiteEvents::BadRequest)
+    expect(described_class.report(call)['found']).to be true
+    status.update_columns(local: false)
+    expect(described_class.report(call('hide' => true))).to eq('found' => false)
+    expect { described_class.report(call('id' => 'x')) }.to raise_error(Ghostnode::SiteEvents::BadRequest)
+    expect { described_class.report(call('hide' => 'yes')) }.to raise_error(Ghostnode::SiteEvents::BadRequest)
+    expect { described_class.report(call('urgent' => 1)) }.to raise_error(Ghostnode::SiteEvents::BadRequest)
+  end
+
+  it 'says "hidden" only for hidden posts, and an ordinary report is not urgent' do
+    described_class.report(call)
+    expect(reports.first).to have_attributes(category: 'other', comment: I18n.t('ghostnode.held.site_comment'))
+    expect(Ghostnode::MinorHold.own_reports.exists?(id: reports.first.id)).to be false
+    described_class.report(call('urgent' => true))
+    expect(reports.sole).to have_attributes(category: 'legal', comment: I18n.t('ghostnode.held.urgent_comment'))
+    expect(stored.deleted_at).to be_nil
+    hide!
+    expect(reports.sole.comment).to start_with('[Webseite] Dringend').or start_with('[Webseite] Urgent')
+    expect(stored.deleted_at).to be_present
+  end
+
+  it 'releases what the website hid, and then never drops it' do
+    hide!
+    expect(Sidekiq::Testing.inline! { described_class.release('id' => status.id.to_s) }).to eq('released' => true)
+    expect(stored.deleted_at).to be_nil
+    expect(reports.unresolved.size).to eq 0
+    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false, 'released' => true)
+    expect(stored).to be_present
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => true)
+  end
+
+  it 'does not release what GhostSocials hid itself' do
+    Sidekiq::Testing.inline! { Ghostnode::MinorHold.hold!(status) }
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => false)
+    expect(stored.deleted_at).to be_present
+  end
+
+  it 'tells a post that is gone apart from one it dropped' do
+    expect(described_class.drop('id' => '999999999')).to eq('dropped' => false, 'found' => false)
+    hide!
+    Sidekiq::Testing.inline! { described_class.drop('id' => status.id.to_s) }
+    expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => true)
   end
 
   it 'is reachable only through the signed call' do
-    raw, sig, kid = site_request('peer.report', { 'id' => status.id.to_s, 'hide' => false })
+    raw, sig, kid = site_request('peer.report', { 'id' => status.id.to_s, 'hide' => false, 'urgent' => false })
     code, body, = Ghostnode::SiteApi.receive(raw, sig, kid)
     expect(code).to eq 200
     expect(JSON.parse(body)['found']).to be true

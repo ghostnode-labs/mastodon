@@ -160,7 +160,7 @@ module Ghostnode
 
     # the decision ends the report of the server
     def close_reports(status_id, by)
-      own_reports.unresolved.where('? = ANY (status_ids)', status_id).find_each { |report| report.resolve!(by.account) }
+      own_reports.unresolved.where('? = ANY (status_ids)', status_id).find_each { |report| report.resolve!(by&.account || Account.representative) }
     end
 
     # was this post reported by report! before? Visible now = it was released.
@@ -178,6 +178,11 @@ module Ghostnode
     def release!(status, by:)
       raise NotAllowed unless may_decide?(by)
 
+      restore!(status, by: by)
+    end
+
+    # the release itself, after whoever decides has been checked (by: nil = the decision came from the website, Ghostnode::PeerReport)
+    def restore!(status, by:)
       Ghostnode::AdultView.internal do
         adult = !unmarked_before?(status) || Ghostnode::AdultSignals.match?(warnings: [status.spoiler_text], hashtags: status.tags.map(&:name))
         since = status.deleted_at

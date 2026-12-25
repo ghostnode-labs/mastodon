@@ -4,7 +4,7 @@
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 #
 # GhostNode: what the website tells GhostSocials on POST /siteapi (stage R1b): user.changed, state.changed, club.sync, ping, account.alias (R6b),
-# peer.list (X4a, Ghostnode::PeerList - the only call that answers with posts), peer.report / peer.drop (Ghostnode::PeerReport).
+# peer.list (X4a, Ghostnode::PeerList - the only call that answers with posts), peer.report / peer.release / peer.drop (Ghostnode::PeerReport).
 # The request is already verified (signature, window, nonce) by Ghostnode::SiteApi.receive. Only fixed fields are accepted.
 module Ghostnode
   module SiteEvents
@@ -26,6 +26,7 @@ module Ghostnode
       when 'account.alias' then account_alias(params)
       when 'peer.list' then Ghostnode::PeerList.call(params)
       when 'peer.report' then Ghostnode::PeerReport.report(params)
+      when 'peer.release' then Ghostnode::PeerReport.release(params)
       when 'peer.drop' then Ghostnode::PeerReport.drop(params)
       else raise BadRequest, 'unknown_act'
       end

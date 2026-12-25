@@ -59,6 +59,6 @@ The image is built on the GhostNode server itself (no external registry):
 | —          | v5.0.1   | Security release merged into `ghostnode`                                                                         |
 | 2026-12-19 | v5.0.4   | Security releases v5.0.2–v5.0.4 merged (merge `2103d03e25`); GhostNode patch set checked line-for-line identical |
 
-Calls of the website (stage X4): `app/lib/ghostnode/{peer_list,peer_report}.rb`, the signed calls `peer.list`, `peer.report` and `peer.drop` on `/siteapi`; they answer only the website, nothing is delivered anywhere. Details in `docs/upstream-patches.md` (section Stage X4).
+Calls of the website (stage X4): `app/lib/ghostnode/{peer_list,peer_report}.rb`, the signed calls `peer.list`, `peer.report`, `peer.release` and `peer.drop` on `/siteapi`; they answer only the website, nothing is delivered anywhere. Details in `docs/upstream-patches.md` (section Stage X4).
 
 Clubs and events (stage R7): `app/lib/ghostnode/{clubs,club_mark}.rb`, workers `club_sync_worker`/`club_reconcile_worker`, tables `ghost_club_accounts`/`ghost_club_events`. Every public website club with "im Fediverse" gets a service account `club_<slug>` (no login) that posts its public events; switch off with `GHOSTNODE_CLUBS=false`; details in `docs/upstream-patches.md` (section Stage R7) and ghostsozials `docs/clubs-r7.md`.
