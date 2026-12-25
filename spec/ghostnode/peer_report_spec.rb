@@ -88,30 +88,39 @@ RSpec.describe Ghostnode::PeerReport, :ghostnode do
 
   it 'says "hidden" only for hidden posts, and an ordinary report is not urgent' do
     described_class.report(call)
-    expect(reports.first).to have_attributes(category: 'other', comment: I18n.t('ghostnode.held.site_comment'))
+    expect(reports.first).to have_attributes(category: 'other', comment: "[Webseite] #{I18n.t('ghostnode.held.site_comment')}")
     expect(Ghostnode::MinorHold.own_reports.exists?(id: reports.first.id)).to be false
     described_class.report(call('urgent' => true))
-    expect(reports.sole).to have_attributes(category: 'legal', comment: I18n.t('ghostnode.held.urgent_comment'))
+    expect(reports.sole).to have_attributes(category: 'legal', comment: "[Webseite] #{I18n.t('ghostnode.held.urgent_comment')}")
     expect(stored.deleted_at).to be_nil
     hide!
-    expect(reports.sole.comment).to start_with('[Webseite] Dringend').or start_with('[Webseite] Urgent')
+    expect(reports.sole.comment).to start_with('[Webseite verborgen] Dringend').or start_with('[Webseite verborgen] Urgent')
     expect(stored.deleted_at).to be_present
   end
 
   it 'releases what the website hid, and then never drops it' do
     hide!
-    expect(Sidekiq::Testing.inline! { described_class.release('id' => status.id.to_s) }).to eq('released' => true)
+    expect(Sidekiq::Testing.inline! { described_class.release('id' => status.id.to_s) }).to eq('released' => true, 'visible' => true)
     expect(stored.deleted_at).to be_nil
     expect(reports.unresolved.size).to eq 0
     expect(described_class.drop('id' => status.id.to_s)).to eq('dropped' => false, 'released' => true)
     expect(stored).to be_present
-    expect(described_class.release('id' => status.id.to_s)).to eq('released' => true)
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => true, 'visible' => true)
   end
 
   it 'does not release what GhostSocials hid itself' do
     Sidekiq::Testing.inline! { Ghostnode::MinorHold.hold!(status) }
-    expect(described_class.release('id' => status.id.to_s)).to eq('released' => false)
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => false, 'visible' => false, 'reason' => 'moderation')
     expect(stored.deleted_at).to be_present
+  end
+
+  it 'says why a released post is still not visible: the author deleted it, or it is gone' do
+    described_class.report(call('urgent' => true))
+    status.discard
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => true, 'visible' => false, 'reason' => 'author')
+    reports.destroy_all
+    expect(described_class.release('id' => status.id.to_s)).to eq('released' => true, 'visible' => false, 'reason' => 'author')
+    expect(described_class.release('id' => '999999999')).to eq('released' => true, 'visible' => false, 'reason' => 'gone')
   end
 
   it 'tells a post that is gone apart from one it dropped' do

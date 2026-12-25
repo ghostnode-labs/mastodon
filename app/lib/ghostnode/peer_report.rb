@@ -12,15 +12,17 @@
 #                           stays visible. Neither: an ordinary report. Answers what proves the post without copying it: SHA-256,
 #                           type and size of every original file, the time of the post and the GhostID of the author.
 #   peer.release {id}       the website decided "no violation": undoes a hiding that this call did. A post that GhostSocials hid
-#                           itself stays hidden (released: false).
+#                           itself stays hidden (released: false). Answers released, visible and, when not visible, reason
+#                           (author, moderation, gone).
 #   peer.drop {id}          removes a post for good that is held by such a report (files included) and closes the report. A post
 #                           that was released here is never removed (released: true); a post that is gone says found: false.
 # No content leaves in any answer; logs carry numbers only.
 module Ghostnode
   module PeerReport
     ID_RE = /\A[1-9][0-9]{0,18}\z/
-    # first words of the comment of a report under which the website hid the post (only those can be released from there)
-    SITE_HELD = '[Webseite]'
+    # first words of the comment of a report from the website: it hid the post (only those can be released from there) / did not
+    SITE_HELD = '[Webseite verborgen]'
+    SITE_MARK = '[Webseite]'
     DROPPED_TTL = 60.days.to_i
 
     module_function
@@ -46,21 +48,29 @@ module Ghostnode
       end
     end
 
+    # released: nothing of the website hides it any more. visible: it really can be seen again; else reason says why not.
     def release(params)
       status = find(number(params))
-      return { 'released' => true, 'found' => false } if status.nil?
+      return answer(true, 'gone') if status.nil?
 
       Ghostnode::AdultView.internal do
-        next { 'released' => true } unless status.discarded?
+        next answer(true) unless status.discarded?
 
         held = Ghostnode::MinorHold.own_reports.unresolved.where('? = ANY (status_ids)', status.id).to_a
-        # deleted by the author while reported: nothing of ours hides it
-        next { 'released' => true } if held.empty?
-        next { 'released' => false } unless held.all? { |report| report.comment.start_with?(SITE_HELD) } && !Ghostnode::MinorHold.hit?(status)
+        # not hidden by a report of the server: deleted by the author (or removed by somebody here after the reports were closed)
+        next answer(true, Report.where('? = ANY (status_ids)', status.id).resolved.exists? ? 'moderation' : 'author') if held.empty?
+        next answer(false, 'moderation') if held.any? { |report| !report.comment.start_with?(SITE_MARK, SITE_HELD) }
+        # reported while visible and deleted by the author afterwards
+        next answer(true, 'author') if held.none? { |report| report.comment.start_with?(SITE_HELD) }
+        next answer(false, 'moderation') if Ghostnode::MinorHold.hit?(status)
 
         Ghostnode::MinorHold.restore!(status, by: nil)
-        { 'released' => true }
+        answer(true)
       end
+    end
+
+    def answer(released, reason = nil)
+      { 'released' => released, 'visible' => reason.nil?, 'reason' => reason }.compact
     end
 
     def drop(params)
@@ -144,8 +154,8 @@ module Ghostnode
     def comment_for(level)
       case level
       when :held then "#{SITE_HELD} #{I18n.t('ghostnode.held.report_comment')}"
-      when :urgent then I18n.t('ghostnode.held.urgent_comment')
-      else I18n.t('ghostnode.held.site_comment')
+      when :urgent then "#{SITE_MARK} #{I18n.t('ghostnode.held.urgent_comment')}"
+      else "#{SITE_MARK} #{I18n.t('ghostnode.held.site_comment')}"
       end
     end
   end
