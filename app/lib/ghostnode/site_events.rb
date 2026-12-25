@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 GhostNode Labs
 #
-# GhostNode: what the website tells GhostSocials on POST /siteapi (stage R1b): user.changed, state.changed, club.sync, ping, account.alias (R6b).
+# GhostNode: what the website tells GhostSocials on POST /siteapi (stage R1b): user.changed, state.changed, club.sync, ping, account.alias (R6b),
+# peer.list (X4a, Ghostnode::PeerList - the only call that answers with posts).
 # The request is already verified (signature, window, nonce) by Ghostnode::SiteApi.receive. Only fixed fields are accepted.
 module Ghostnode
   module SiteEvents
@@ -23,6 +24,7 @@ module Ghostnode
       when 'club.sync' then club_sync(params)
       when 'ping' then {}
       when 'account.alias' then account_alias(params)
+      when 'peer.list' then Ghostnode::PeerList.call(params)
       else raise BadRequest, 'unknown_act'
       end
     end
@@ -71,6 +73,7 @@ module Ghostnode
       op = params['op'].presence || 'set'
       raise BadRequest, 'bad_sub' unless sub.is_a?(String) && Ghostnode::Gate::SUB_RE.match?(sub)
       raise BadRequest, 'bad_op' unless %w(set remove).include?(op)
+
       pixelfed = Ghostnode::PixelfedImport::Alias.actor?(params['alias']) # R6a: actor of GhostPictures (Pixelfed), only for the account the import mapped to it
       raise BadRequest, 'bad_alias' unless pixelfed || website_actor_ok?(params['alias'])
 

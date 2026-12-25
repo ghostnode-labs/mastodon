@@ -8,6 +8,9 @@
 
 require_relative '../../app/lib/ghostnode/oidc_config'
 
+# lists of GhostIDs in signed website calls do not belong in the request log
+Rails.application.config.filter_parameters += [/\A(subs|viewer)\z/]
+
 # POST /siteapi - signed server-to-server calls from the GhostNode website (no CSRF, no session).
 Rails.application.routes.prepend do
   post '/siteapi', to: 'ghostnode/site_api#create', as: :ghostnode_site_api, format: false
