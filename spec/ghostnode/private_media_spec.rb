@@ -283,12 +283,60 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
     end
   end
 
+  # X4: every fetch looks at the author, the blocks and the visibility again - an address handed out earlier stops working
+  describe 'state at the time of the fetch' do
+    let(:status) { post_marked }
+    let(:path) do
+      status
+      signed_path
+    end
+
+    def fetch
+      get path
+      response.status
+    end
+
+    it 'refuses when the author suspends, deletes or blocks in either direction, and works again afterwards' do
+      expect(fetch).to eq 200
+      author.account.block!(viewer.account)
+      expect(fetch).to eq 404
+      author.account.unblock!(viewer.account)
+      viewer.account.block!(author.account)
+      expect(fetch).to eq 404
+      viewer.account.unblock!(author.account)
+      author.account.update!(suspended_at: Time.now.utc)
+      expect(fetch).to eq 404
+      author.account.update!(suspended_at: nil)
+      expect(fetch).to eq 200
+    end
+
+    it 'refuses when the post is no longer visible to the person or is removed' do
+      expect(fetch).to eq 200
+      status.update_columns(visibility: Status.visibilities[:direct])
+      expect(fetch).to eq 404
+      status.update_columns(visibility: Status.visibilities[:private])
+      expect(fetch).to eq 404
+      viewer.account.follow!(author.account)
+      expect(fetch).to eq 200
+      status.update_columns(deleted_at: Time.now.utc)
+      expect(fetch).to eq 404
+    end
+
+    it 'still shows a reported post to the staff who handle the report' do
+      status
+      Fabricate(:report, target_account: author.account, status_ids: [status.id])
+      author.account.update!(suspended_at: Time.now.utc)
+      give_role(viewer, Fabricate(:user_role, permissions: UserRole::FLAGS[:manage_reports]))
+      expect(fetch).to eq 200
+    end
+  end
+
   describe 'lifetime of the address (R5d)' do
-    it 'defaults to 300 seconds and is set by GHOSTSOZIALS_PRIVATE_MEDIA_TTL, clamped to 60..3600' do
+    it 'defaults to 300 seconds and is set by GHOSTSOZIALS_PRIVATE_MEDIA_TTL, clamped to 60..300' do
       expect(Ghostnode::PrivateMedia.ttl({})).to eq 300
-      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '900' })).to eq 900
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '900' })).to eq 300
       expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '10' })).to eq 60
-      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '999999' })).to eq 3600
+      expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '999999' })).to eq 300
       expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => 'abc' })).to eq 300
       expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '-5' })).to eq 300
       expect(Ghostnode::PrivateMedia.ttl({ 'GHOSTSOZIALS_PRIVATE_MEDIA_TTL' => '' })).to eq 300
@@ -297,18 +345,26 @@ RSpec.describe 'Ghostnode marked posts: media files', :ghostnode, type: :request
     it 'signs and accepts addresses up to the configured lifetime, no longer' do
       post_marked
       now = Time.now.to_i
-      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '900') do
+      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '120') do
         path = signed_path(now: now)
-        expect(path.split('/')[6].to_i).to eq(now + 900)
+        expect(path.split('/')[6].to_i).to eq(now + 120)
         get path
         expect(response).to have_http_status(200)
         get signed_path(now: now + 100) # signed for later than now + ttl is refused
         expect(response).to have_http_status(404)
       end
-      # the same long address is refused when the lifetime is back at the default
-      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '900') { @long = signed_path(now: now) }
-      get @long
+      # an address with the default lifetime is refused when the lifetime is shorter
+      long = signed_path(now: now)
+      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '120') { get long }
       expect(response).to have_http_status(404)
+    end
+
+    it 'never signs for longer than 300 seconds, whatever the setting says' do
+      post_marked
+      now = Time.now.to_i
+      ClimateControl.modify(GHOSTSOZIALS_PRIVATE_MEDIA_TTL: '3600') do
+        expect(signed_path(now: now).split('/')[6].to_i).to eq(now + 300)
+      end
     end
   end
 

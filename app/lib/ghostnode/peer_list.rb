@@ -13,6 +13,8 @@
 #     not blocked in either direction (and not muted by the viewer);
 #   * only posts that are marked AND local (marked posts of other servers never, their authors shared nothing), public,
 #     no boost, no reply, no quote, not removed or held, not over the hard limit (Ghostnode::MinorHold);
+#   * "check" holds everything the post says in full (warning, text, every picture and video description, poll options); if that
+#     does not fit, the post is left out - the website never filters on a shortened copy;
 #   * pictures only as signed, short-lived addresses bound to the viewer (Ghostnode::PrivateMedia); a picture that is not in the
 #     private storage is left out, never a public address. Videos only as a note.
 module Ghostnode
@@ -21,7 +23,7 @@ module Ghostnode
     MAX_LIMIT = 20
     MAX_PICTURES = 4
     SHOW_CHARS = 1_000
-    CHECK_CHARS = 12_000 # full text (for the website's own word filter) when the shown text is shortened
+    CHECK_CHARS = 20_000 # everything a post says, for the website's own word filter; longer = the post is left out
     ALT_CHARS = 1_500
     MAX_BYTES = 60_000 # items only; the website refuses answers over 64 KB
     BEFORE_RE = /\A[1-9][0-9]{0,18}\z/
@@ -61,16 +63,22 @@ module Ghostnode
       account if account && !user.disabled? && !account.unavailable?
     end
 
-    # { account id => [account, GhostID] } of the named accounts whose posts may be shown to the viewer
+    # { account id => [account, GhostID] } of the named accounts whose posts may be shown to the viewer (blocks in one query each)
     def authors(viewer, subs)
-      Identity.where(provider: Ghostnode::Gate::PROVIDER, uid: subs).includes(user: :account).filter_map do |identity|
+      rows = Identity.where(provider: Ghostnode::Gate::PROVIDER, uid: subs).includes(user: :account).filter_map do |identity|
         user = identity.user
         account = user&.account
         next unless account && account.local? && !user.disabled? && !account.unavailable? && !account.silenced? && !account.memorial?
-        next if account.id != viewer.id && (viewer.blocking?(account) || account.blocking?(viewer) || viewer.muting?(account))
 
         [account.id, [account, identity.uid]]
       end.to_h
+      rows.except(*hidden_ids(viewer, rows.keys))
+    end
+
+    def hidden_ids(viewer, ids)
+      (Block.where(account_id: viewer.id, target_account_id: ids).pluck(:target_account_id) +
+        Block.where(account_id: ids, target_account_id: viewer.id).pluck(:account_id) +
+        Mute.where(account_id: viewer.id, target_account_id: ids).pluck(:target_account_id)) - [viewer.id]
     end
 
     def scope(account_ids, before)
@@ -78,7 +86,7 @@ module Ghostnode
                                     in_reply_to_id: nil, reply: false, visibility: Status.visibilities[:public])
       scope = scope.where.not(id: Quote.where(status_id: Status.unscoped.where(account_id: account_ids).select(:id)).select(:status_id))
       scope = scope.where(statuses: { id: ...before.to_i }) unless before.empty?
-      scope.reorder(id: :desc)
+      scope.reorder(id: :desc).includes(:account, :tags, :preloadable_poll, :media_attachments)
     end
 
     def collect(viewer, subs, before, limit)
@@ -98,8 +106,10 @@ module Ghostnode
             more = true
             break
           end
-          bytes += size
-          items << item if size <= MAX_BYTES
+          if size <= MAX_BYTES # a single post that does not fit is left out
+            bytes += size
+            items << item
+          end
         end
         last = status.id
       end
@@ -112,15 +122,14 @@ module Ghostnode
 
       pictures, video = media_of(status, viewer)
       full = [status.spoiler_text.presence, status.text.presence].compact.join("\n\n")
-      return nil if full.empty? && pictures.empty?
+      check = [full, *status.media_attachments.map(&:description), *Array(status.preloadable_poll&.options)].compact_blank.join("\n")
+      return nil if (full.empty? && pictures.empty?) || check.length > CHECK_CHARS
 
-      item = {
+      {
         'id' => status.id.to_s, 'sub' => sub, 'at' => status.created_at.to_i,
         'name' => account.display_name.to_s[0, 100], 'user' => account.username,
-        'text' => full[0, SHOW_CHARS], 'media' => pictures, 'video' => video
+        'text' => full[0, SHOW_CHARS], 'check' => check, 'media' => pictures, 'video' => video
       }
-      item['check'] = full[0, CHECK_CHARS] if full.length > SHOW_CHARS
-      item
     end
 
     def media_of(status, viewer)

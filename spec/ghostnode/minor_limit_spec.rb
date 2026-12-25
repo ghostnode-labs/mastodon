@@ -235,7 +235,10 @@ RSpec.describe 'Ghostnode hard limit', :ghostnode, type: :request do
     it 'tells the author neutrally, without content' do
       emails = capture_emails { Sidekiq::Testing.inline! { post_text('#lolicon') } }.select { |mail| mail.to == [author.email] }
       expect(emails.size).to eq 1
-      expect(emails.first.to_s).to_not match(/lolicon|18/i)
+      # only what the person reads: the headers hold random addresses and part boundaries, the body the time of the post
+      mail = emails.first
+      read = [mail.subject, *mail.parts.map { |part| part.decoded }].join(' ').gsub(/\d{1,4}[-.:]\d{1,2}([-.:]\d{1,4})?/, ' ')
+      expect(read).to_not match(/lolicon|18 ?\+|\b18\b|adult|erwachsen/i)
     end
 
     it 'checks the options of a new and of an edited poll' do

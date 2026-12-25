@@ -15,14 +15,14 @@
 #
 # Delivery: Ghostnode::PrivateMediaController answers GET /gn/m/<id>/<file|thumb>/<style>/<exp>/<viewer>/<sig>. The signature is an
 # HMAC-SHA256 over id, kind, style, expiry and the viewer (key: ENV GHOSTSOZIALS_MEDIA_SECRET, else derived from SECRET_KEY_BASE
-# with HKDF), the expiry is at most .ttl seconds ahead (ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, 60..3600). The controller asks the gate for that viewer, fresh, fail closed; without it
+# with HKDF), the expiry is at most .ttl seconds ahead (ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, 60..300). The controller asks the gate for that viewer, fresh, fail closed; without it
 # (wrong or expired signature, no gate, panic, website unreachable) the answer is 404. Only then it answers X-Accel-Redirect to an
 # internal web server location (ENV GHOSTSOZIALS_PRIVATE_MEDIA_INTERNAL, default /gn-private) that has the private root as alias.
 # Only file-system storage is supported (not S3 / Swift / Azure): with another storage marking a post that has media fails (422).
 module Ghostnode
   module PrivateMedia
     TTL = 300 # default: seconds a signed address stays valid (the maximum accepted by the check, too); see .ttl
-    TTL_RANGE = (60..3600)
+    TTL_RANGE = (60..300) # never longer than the default: a leaked address ends soon
     GATE_CACHE_SECONDS = 15
     KINDS = { 'f' => :file, 't' => :thumbnail }.freeze
     SAFE_PATH_RE = %r{\A[A-Za-z0-9._/-]+\z}
@@ -54,8 +54,8 @@ module Ghostnode
       %r{\A/[A-Za-z0-9_-]{1,64}\z}.match?(value) ? value : '/gn-private'
     end
 
-    # R5d: seconds a signed address stays valid - ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, clamped to 60..3600
-    # (clients keep the status JSON with the address for a while; a longer life only lengthens how long a leaked address works)
+    # R5d: seconds a signed address stays valid - ENV GHOSTSOZIALS_PRIVATE_MEDIA_TTL, default 300, clamped to 60..300
+    # (a longer life only lengthens how long a leaked address works; older settings above 300 count as 300)
     def ttl(env = ENV)
       raw = env['GHOSTSOZIALS_PRIVATE_MEDIA_TTL'].to_s.strip
       return TTL unless /\A[0-9]{1,9}\z/.match?(raw)
@@ -118,6 +118,7 @@ module Ghostnode
 
       media = MediaAttachment.find_by(id: id.to_i)
       return nil unless media&.ghostnode_private? && marked_status?(media) && !Status.unscoped.where(id: media.status_id).where.not(deleted_at: nil).exists? # R5e: nothing of a removed or held post
+      return nil unless visible_to?(media, account) # X4: author, blocks and visibility are looked at again at every fetch
       return refetch(media) if media.needs_redownload? # R5e
 
       attachment = media.public_send(KINDS.fetch(kind.to_s))
@@ -136,6 +137,20 @@ module Ghostnode
       [relative, Rack::Mime.mime_type(File.extname(file), 'application/octet-stream')]
     rescue
       nil
+    end
+
+    # X4: may this person see the post of the file right now? Author not suspended or deleted, no block in either direction and the
+    # visibility of the post (StatusPolicy). Staff who handle a report that contains the post keep seeing it (they need it to decide).
+    def visible_to?(media, account)
+      status = Status.unscoped.find_by(id: media.status_id)
+      return false if status.nil?
+      return true if account.user&.role&.can?(:manage_reports) && Report.exists?(['? = ANY (status_ids)', status.id])
+
+      author = status.account
+      return false if author.nil? || author.unavailable?
+      return false if author.id != account.id && (account.blocking?(author) || author.blocking?(account))
+
+      Ghostnode::AdultView.internal { StatusPolicy.new(account, status).show? }
     end
 
     # R5e: a file of another server that is not cached (any more) is fetched again into the private storage; 404 until then

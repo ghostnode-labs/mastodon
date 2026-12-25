@@ -138,6 +138,47 @@ RSpec.describe Ghostnode::PeerList, :ghostnode do
     expect(list['items'].first['media']).to eq []
   end
 
+  it 'leaves out a marked post of a local account that is not itself local' do
+    status = make
+    expect(ids(list)).to eq [status.id.to_s]
+    status.update_columns(local: false, uri: 'https://other.example/p/1')
+    expect(ids(list)).to eq []
+  end
+
+  it 'leaves out a post over the hard limit, even when it was stored without being held' do
+    status = make(text: 'holiday #lolicon')
+    expect(Ghostnode::MinorHold.hit?(status.reload)).to be true
+    expect(ids(list)).to eq []
+  end
+
+  it 'gives everything the post says in full for checking, or leaves the post out' do
+    media = Array.new(5) { |i| Fabricate(:media_attachment, account: author.account, description: "picture #{i}") }
+    media[0].update_columns(description: "#{'a ' * 750}TAILWORD")
+    status = make(text: "#{'b ' * 800}LASTWORD", spoiler_text: 'warn')
+    media.each { |m| m.update_columns(status_id: status.id) }
+    status.update_columns(ordered_media_attachment_ids: media.map(&:id))
+    poll = Fabricate(:poll, account: author.account, status: status, options: %w(POLLWORD other))
+    status.update_columns(poll_id: poll.id)
+    check = list['items'].first['check']
+    expect(check).to include('warn', 'LASTWORD', 'TAILWORD', 'picture 4', 'POLLWORD')
+    status.update_columns(text: 'c ' * 12_000)
+    expect(ids(list)).to eq []
+  end
+
+  it 'does not run more queries for more authors or posts' do
+    make
+    count = lambda do |subs|
+      queries = 0
+      callback = ->(*, payload) { queries += 1 unless %w(SCHEMA TRANSACTION CACHE).include?(payload[:name]) }
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') { list(subs: subs) }
+      queries
+    end
+    one = count.call(['42'])
+    others = Array.new(6) { |i| ghostnode_user(sub: (100 + i).to_s) }
+    others.each { |user| 2.times { make(user.account) } }
+    expect(count.call(['42', *(100..105).map(&:to_s)])).to be <= one + 2
+  end
+
   it 'gives the content warning with the text, a note for videos, and the full text for checking when it shortens it' do
     status = make(text: 'a' * 1500, spoiler_text: 'warn')
     item = list['items'].first
@@ -145,6 +186,8 @@ RSpec.describe Ghostnode::PeerList, :ghostnode do
     expect(item['text'].length).to eq 1000
     expect(item['text']).to start_with('warn')
     expect(item['check'].length).to eq 1506
+    short = make(text: 'tiny')
+    expect(list['items'].first).to include('id' => short.id.to_s, 'check' => 'tiny')
   end
 
   it 'keeps the answer under the byte limit' do
