@@ -39,7 +39,8 @@ module Ghostnode
       return { 'found' => false } if status.nil?
 
       remember_reporters(status.id, params['by'])
-      Ghostnode::MinorHold.mark!(status.id)
+      # only a suspected minor locks; the website says so itself, also when its day limit keeps it from hiding
+      Ghostnode::MinorHold.mark!(status.id) if params.fetch('minor', hide) == true
       Ghostnode::AdultView.internal do
         proof = proof_of(status)
         if hide && !status.discarded?

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_26_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -773,6 +773,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_160000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["domain"], name: "index_ghostnode_adult_domains_on_domain", unique: true
+  end
+
+  create_table "ghostnode_site_locks", force: :cascade do |t|
+    t.bigint "status_id", null: false
+    t.boolean "minor", default: false, null: false
+    t.boolean "authority", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status_id"], name: "index_ghostnode_site_locks_on_status_id", unique: true
   end
 
   create_table "ghostnode_site_suspensions", force: :cascade do |t|

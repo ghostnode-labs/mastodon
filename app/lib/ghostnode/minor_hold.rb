@@ -143,40 +143,28 @@ module Ghostnode
       Ghostnode::Gate.enabled? && !Ghostnode::OwnCase.exempt?(user) && Ghostnode::OwnCase.reported_by(user).include?(status.id)
     end
 
-    # What the website marked (Ghostnode::PeerReport), kept apart from the reports: resolving a report, taking a post out of it
-    # or limiting the account does not lift it. Only the website does ("peer.release", "peer.drop").
-    MARKED = 'ghostnode:peer:marked'
-    FREED = 'ghostnode:peer:freed'
-    AUTHORITY = 'ghostnode:peer:authority' # the website has told the authorities: nobody releases or removes, without exception
-
+    # What the website marked (Ghostnode::PeerReport: a suspected minor, or the authorities are told), kept in its own table apart
+    # from the reports: resolving a report, taking a post out of it, limiting or deleting the account does not lift it.
     def mark!(status_id)
-      RedisConnection.with do |redis|
-        redis.sadd(MARKED, status_id)
-        redis.srem(FREED, status_id)
-      end
+      Ghostnode::SiteLock.note!(status_id, minor: true)
     end
 
     def free!(status_id)
-      RedisConnection.with do |redis|
-        redis.srem(MARKED, status_id)
-        redis.sadd(FREED, status_id)
-      end
+      Ghostnode::SiteLock.where(status_id: status_id).update_all(minor: false, updated_at: Time.now.utc)
     end
 
+    # the website has told the authorities: nobody releases or removes, without exception
     def authority!(status_id, on)
-      RedisConnection.with { |redis| on ? redis.sadd(AUTHORITY, status_id) : redis.srem(AUTHORITY, status_id) }
+      Ghostnode::SiteLock.note!(status_id, authority: on)
     end
 
     def authority_ids
-      RedisConnection.with { |redis| redis.smembers(AUTHORITY) }.map(&:to_i)
+      Ghostnode::SiteLock.where(authority: true).pluck(:status_id)
     end
 
-    # posts only the website decides about (open reports of the website count too, should the mark be missing)
+    # posts only the website decides about
     def site_ids
-      marks = [Ghostnode::PeerReport::SITE_HELD, Ghostnode::PeerReport::SITE_MARK].map { |mark| "#{Report.sanitize_sql_like(mark)}%" }
-      reported = own_reports.unresolved.where('comment LIKE ? OR comment LIKE ?', *marks).pluck(:status_ids).flatten
-      marked, freed = RedisConnection.with { |redis| [redis.smembers(MARKED), redis.smembers(FREED)] }
-      ((reported | marked.map(&:to_i)) - freed.map(&:to_i)) | authority_ids
+      Ghostnode::SiteLock.where(minor: true).or(Ghostnode::SiteLock.where(authority: true)).pluck(:status_id)
     end
 
     # may this user not release or remove one of these posts? The owner and RootAdmins are exempt, except while the

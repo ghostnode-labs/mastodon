@@ -704,3 +704,5 @@ puts a reported post into the report queue here. No upstream file changed.
 | `app/policies/account_policy.rb` | 2026-12-25 | nobody lifts a suspension, silencing or sensitive mark of the own account |
 | `app/services/delete_account_service.rb` | 2026-12-25 | posts the website reported survive account deletion and the purge after a suspension; who reported is forgotten with the account |
 | `app/models/admin/status_batch_action.rb` | 2026-12-25 | a post the website reported cannot be taken out of its report |
+| `db/schema.rb` | 2026-12-26 | Generated: table `ghostnode_site_locks` (additive) |
+| `db/migrate/20261226000000_create_ghostnode_site_locks.rb` | 2026-12-26 | Additive migration: posts the website has marked |

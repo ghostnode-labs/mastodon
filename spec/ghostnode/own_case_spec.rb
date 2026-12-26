@@ -243,5 +243,19 @@ RSpec.describe Ghostnode::OwnCase, :ghostnode, type: :request do
       Sidekiq::Testing.inline! { DeleteAccountService.new.call(other.account, reserve_email: false) }
       expect(RedisConnection.with { |redis| redis.exists?(key) }).to be false
     end
+
+    it 'keeps the mark in the database, not only in the cache' do
+      expect(Ghostnode::SiteLock.find_by(status_id: plain.id)).to have_attributes(minor: true)
+      RedisConnection.with(&:flushdb)
+      expect(Ghostnode::MinorHold.site_ids).to include(plain.id)
+    end
+
+    it 'marks only a suspected minor, also when the website does not hide' do
+      other_post = Fabricate(:status, account: author.account, text: 'z')
+      Ghostnode::PeerReport.report('id' => other_post.id.to_s, 'hide' => false, 'urgent' => true, 'minor' => false)
+      expect(Ghostnode::MinorHold.site_ids).to_not include(other_post.id)
+      Ghostnode::PeerReport.report('id' => other_post.id.to_s, 'hide' => false, 'urgent' => true, 'minor' => true)
+      expect(Ghostnode::MinorHold.site_ids).to include(other_post.id)
+    end
   end
 end
