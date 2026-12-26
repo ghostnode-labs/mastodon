@@ -34,7 +34,7 @@ module Ghostnode
     TOTAL_TIMEOUT = 4
     CIRCUIT_SECONDS = 3
     ACTS_OUT = %w(user.get gate.check state.get perm.check audit.write club.list club.events report.adult).freeze
-    ACTS_IN = %w(user.changed state.changed club.sync ping account.alias peer.list peer.report peer.release peer.drop).freeze
+    ACTS_IN = %w(user.changed state.changed club.sync ping account.alias peer.list peer.report peer.release peer.drop peer.authority).freeze
     FIELDS_USER = %w(active ban name roles perms 2fa deleted sessions).freeze
     FIELDS_STATE = %w(panic maintenance lever).freeze
     # website actor addresses accepted by account.alias (R6b): https://<website host>/ap/u/<name>, same name rule as the website (ME_SLUG_RE)

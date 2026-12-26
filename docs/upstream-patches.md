@@ -702,3 +702,5 @@ puts a reported post into the report queue here. No upstream file changed.
 | `app/controllers/admin/collections_controller.rb` | 2026-12-25 | batch actions on the own account are not found |
 | `app/models/admin/moderation_action.rb` | 2026-12-25 | posts under an open report of the website are only removed on its decision (`Ghostnode::MinorHold.locked?`) |
 | `app/policies/account_policy.rb` | 2026-12-25 | nobody lifts a suspension, silencing or sensitive mark of the own account |
+| `app/services/delete_account_service.rb` | 2026-12-25 | posts the website reported survive account deletion and the purge after a suspension; who reported is forgotten with the account |
+| `app/models/admin/status_batch_action.rb` | 2026-12-25 | a post the website reported cannot be taken out of its report |

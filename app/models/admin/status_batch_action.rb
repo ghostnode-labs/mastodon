@@ -36,6 +36,9 @@ class Admin::StatusBatchAction < Admin::BaseAction
   def handle_remove_from_report!
     return unless with_report?
 
+    # GhostNode: taking a post out of a report would drop its hold, so this is locked like removing it
+    raise Mastodon::NotPermittedError if Ghostnode::MinorHold.locked?(status_ids, current_account.user)
+
     report.status_ids -= status_ids.map(&:to_i)
     report.save!
   end

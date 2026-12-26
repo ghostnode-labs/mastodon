@@ -22,7 +22,7 @@ module Ghostnode
       private
 
       def clean_discarded_statuses!
-        waiting = Ghostnode::MinorHold.held_ids
+        waiting = Ghostnode::MinorHold.held_ids | Ghostnode::MinorHold.site_ids
         Status.unscoped.discarded.where(deleted_at: ..self.class::DISCARDED_STATUSES_MAX_AGE_DAYS.days.ago).where.not(id: waiting).find_in_batches do |statuses|
           RemovalWorker.push_bulk(statuses) { |status| [status.id, { 'immediate' => true, 'skip_streaming' => true }] }
         end
@@ -143,13 +143,51 @@ module Ghostnode
       Ghostnode::Gate.enabled? && !Ghostnode::OwnCase.exempt?(user) && Ghostnode::OwnCase.reported_by(user).include?(status.id)
     end
 
-    # is one of these posts under an open report of the website? Then only the website decides about removing it
-    # (Ghostnode::PeerReport "peer.drop"); the owner and RootAdmins are exempt.
-    def locked?(status_ids, user)
-      return false unless Ghostnode::Gate.enabled? && !Ghostnode::OwnCase.exempt?(user)
+    # What the website marked (Ghostnode::PeerReport), kept apart from the reports: resolving a report, taking a post out of it
+    # or limiting the account does not lift it. Only the website does ("peer.release", "peer.drop").
+    MARKED = 'ghostnode:peer:marked'
+    FREED = 'ghostnode:peer:freed'
+    AUTHORITY = 'ghostnode:peer:authority' # the website has told the authorities: nobody releases or removes, without exception
 
-      own_reports.unresolved.where('status_ids && ARRAY[?]::bigint[]', Array(status_ids))
-        .exists?(['comment LIKE ? OR comment LIKE ?', "#{Report.sanitize_sql_like(Ghostnode::PeerReport::SITE_HELD)}%", "#{Report.sanitize_sql_like(Ghostnode::PeerReport::SITE_MARK)}%"])
+    def mark!(status_id)
+      RedisConnection.with do |redis|
+        redis.sadd(MARKED, status_id)
+        redis.srem(FREED, status_id)
+      end
+    end
+
+    def free!(status_id)
+      RedisConnection.with do |redis|
+        redis.srem(MARKED, status_id)
+        redis.sadd(FREED, status_id)
+      end
+    end
+
+    def authority!(status_id, on)
+      RedisConnection.with { |redis| on ? redis.sadd(AUTHORITY, status_id) : redis.srem(AUTHORITY, status_id) }
+    end
+
+    def authority_ids
+      RedisConnection.with { |redis| redis.smembers(AUTHORITY) }.map(&:to_i)
+    end
+
+    # posts only the website decides about (open reports of the website count too, should the mark be missing)
+    def site_ids
+      marks = [Ghostnode::PeerReport::SITE_HELD, Ghostnode::PeerReport::SITE_MARK].map { |mark| "#{Report.sanitize_sql_like(mark)}%" }
+      reported = own_reports.unresolved.where('comment LIKE ? OR comment LIKE ?', *marks).pluck(:status_ids).flatten
+      marked, freed = RedisConnection.with { |redis| [redis.smembers(MARKED), redis.smembers(FREED)] }
+      ((reported | marked.map(&:to_i)) - freed.map(&:to_i)) | authority_ids
+    end
+
+    # may this user not release or remove one of these posts? The owner and RootAdmins are exempt, except while the
+    # authorities are involved.
+    def locked?(status_ids, user)
+      return false unless Ghostnode::Gate.enabled?
+
+      ids = Array(status_ids).map(&:to_i)
+      return true if ids.intersect?(authority_ids)
+
+      !Ghostnode::OwnCase.exempt?(user) && ids.intersect?(site_ids)
     end
 
     # a neutral mail to the author: no content, only when the post was written
@@ -193,7 +231,7 @@ module Ghostnode
     end
 
     def release!(status, by:)
-      raise NotAllowed unless may_decide?(by, status)
+      raise NotAllowed unless may_decide?(by, status) && !locked?([status.id], by)
 
       restore!(status, by: by)
     end

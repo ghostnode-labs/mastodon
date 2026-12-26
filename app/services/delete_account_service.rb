@@ -82,6 +82,7 @@ class DeleteAccountService < BaseService
   def call(account, **options)
     @account = account
     @options = { reserve_username: true, reserve_email: true }.merge(options)
+    ghostnode_before_delete
 
     if @account.local? && @account.user_unconfirmed_or_pending?
       @options[:reserve_email]     = false
@@ -316,7 +317,18 @@ class DeleteAccountService < BaseService
   end
 
   def reported_status_ids
-    @reported_status_ids ||= @account.targeted_reports.unresolved.pluck(:status_ids).flatten.uniq
+    @reported_status_ids ||= @account.targeted_reports.unresolved.pluck(:status_ids).flatten.uniq | ghostnode_site_ids
+  end
+
+  # GhostNode: what the website reported stays until the website decides (also after a suspension), so the account record stays
+  def ghostnode_site_ids
+    @ghostnode_site_ids ||= Ghostnode::Gate.enabled? ? @account.statuses.unscope(where: :deleted_at).where(id: Ghostnode::MinorHold.site_ids).pluck(:id) : []
+  end
+
+  def ghostnode_before_delete
+    sub = Ghostnode::Gate.sub_for(@account.user) if @account.local?
+    Ghostnode::OwnCase.forget(sub) if sub
+    @options[:reserve_username] = true if @account.local? && ghostnode_site_ids.any?
   end
 
   def associations_for_destruction

@@ -24,6 +24,8 @@ module Ghostnode
     SITE_HELD = '[Webseite verborgen]'
     SITE_MARK = '[Webseite]'
     DROPPED_TTL = 60.days.to_i
+    # who reported is forgotten after this time without a new report (and with the account)
+    REPORTER_TTL = 400.days.to_i
 
     module_function
 
@@ -37,6 +39,7 @@ module Ghostnode
       return { 'found' => false } if status.nil?
 
       remember_reporters(status.id, params['by'])
+      Ghostnode::MinorHold.mark!(status.id)
       Ghostnode::AdultView.internal do
         proof = proof_of(status)
         if hide && !status.discarded?
@@ -52,13 +55,18 @@ module Ghostnode
     # who reported it on the website (GhostIDs, server to server only): that person does not handle it here
     def remember_reporters(status_id, subs)
       Array(subs).first(50).grep(String).grep(Ghostnode::Gate::SUB_RE).each do |sub|
-        RedisConnection.with { |redis| redis.sadd(Ghostnode::OwnCase.reporter_key(sub), status_id) }
+        RedisConnection.with do |redis|
+          redis.sadd(Ghostnode::OwnCase.reporter_key(sub), status_id)
+          redis.expire(Ghostnode::OwnCase.reporter_key(sub), REPORTER_TTL)
+        end
       end
     end
 
     # released: nothing of the website hides it any more. visible: it really can be seen again; else reason says why not.
     def release(params)
-      status = find(number(params))
+      id = number(params)
+      Ghostnode::MinorHold.free!(id) # the website decided: its lock ends, whatever still hides the post here
+      status = find(id)
       return answer(true, 'gone') if status.nil?
 
       Ghostnode::AdultView.internal do
@@ -81,6 +89,17 @@ module Ghostnode
       { 'released' => released, 'visible' => reason.nil?, 'reason' => reason }.compact
     end
 
+    # the website noted that the authorities are told (on) or took that back
+    def authority(params)
+      id = number(params)
+      on = params['on']
+      raise Ghostnode::SiteEvents::BadRequest, 'bad_on' unless [true, false].include?(on)
+
+      Ghostnode::MinorHold.authority!(id, on)
+      Ghostnode::Audit.write(action: 'content.authority', target: "status:#{id}", sub: nil, meta: { 'on' => on }, level: 'security')
+      {}
+    end
+
     def drop(params)
       id = number(params)
       status = find(id)
@@ -93,6 +112,7 @@ module Ghostnode
         # only what is held by a report of the server, never an ordinary post
         next { 'dropped' => false, 'found' => true } unless status.discarded? && reports.exists?
 
+        Ghostnode::MinorHold.free!(status.id)
         RemoveStatusService.new.call(status, immediate: true)
         reports.unresolved.find_each { |report| report.resolve!(Account.representative) }
         RedisConnection.with { |redis| redis.set(dropped_key(id), '1', ex: DROPPED_TTL) }

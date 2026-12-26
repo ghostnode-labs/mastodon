@@ -53,6 +53,10 @@ module Ghostnode
       "ghostnode:peer:reporter:#{sub}"
     end
 
+    def forget(sub)
+      RedisConnection.with { |redis| redis.del(reporter_key(sub)) }
+    end
+
     def reported_by(user)
       keys = subs(user).map { |sub| reporter_key(sub) }
       return [] if keys.empty?

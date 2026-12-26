@@ -195,4 +195,53 @@ RSpec.describe Ghostnode::OwnCase, :ghostnode, type: :request do
       expect(web_report.reload.action_taken?).to be false
     end
   end
+
+  context 'with a post the website marked' do
+    let(:author) { ghostnode_user(sub: '63') }
+    let(:plain) { Fabricate(:status, account: author.account, text: 'y') }
+
+    before { Sidekiq::Testing.inline! { Ghostnode::PeerReport.report('id' => plain.id.to_s, 'hide' => true, 'urgent' => true, 'by' => ['62']) } }
+
+    def web_report = Report.find_by!(target_account: author.account)
+
+    it 'stays locked after the report is resolved: no release, no removal, no clean-up' do
+      web_report.resolve!(other.account)
+      sign_in reported
+      post "/admin/held_posts/#{plain.id}/release"
+      expect(response).to have_http_status(403)
+      delete "/admin/held_posts/#{plain.id}"
+      expect(response).to have_http_status(403)
+      Status.unscoped.where(id: plain.id).update_all(deleted_at: 40.days.ago)
+      Scheduler::UserCleanupScheduler.new.send(:clean_discarded_statuses!)
+      expect(Status.unscoped.find_by(id: plain.id)).to be_present
+    end
+
+    it 'survives the deletion of the account' do
+      web_report.resolve!(other.account)
+      Sidekiq::Testing.inline! { DeleteAccountService.new.call(author.account, reserve_email: false) }
+      expect(Status.unscoped.find_by(id: plain.id)).to be_present
+    end
+
+    it 'is free again once the website releases it' do
+      Ghostnode::PeerReport.release('id' => plain.id.to_s)
+      expect(Ghostnode::MinorHold.locked?([plain.id], reported)).to be false
+    end
+
+    it 'locks even the owner while the authorities are involved' do
+      stub_website(website.merge('root' => true))
+      Ghostnode::Gate.invalidate_user('61')
+      expect(Ghostnode::MinorHold.locked?([plain.id], reported)).to be false
+      Ghostnode::PeerReport.authority('id' => plain.id.to_s, 'on' => true)
+      expect(Ghostnode::MinorHold.locked?([plain.id], reported)).to be true
+      Ghostnode::PeerReport.authority('id' => plain.id.to_s, 'on' => false)
+      expect(Ghostnode::MinorHold.locked?([plain.id], reported)).to be false
+    end
+
+    it 'forgets who reported after a time and with the account' do
+      key = described_class.reporter_key('62')
+      expect(RedisConnection.with { |redis| redis.ttl(key) }).to be_positive
+      Sidekiq::Testing.inline! { DeleteAccountService.new.call(other.account, reserve_email: false) }
+      expect(RedisConnection.with { |redis| redis.exists?(key) }).to be false
+    end
+  end
 end

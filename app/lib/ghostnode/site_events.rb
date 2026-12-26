@@ -28,6 +28,7 @@ module Ghostnode
       when 'peer.report' then Ghostnode::PeerReport.report(params)
       when 'peer.release' then Ghostnode::PeerReport.release(params)
       when 'peer.drop' then Ghostnode::PeerReport.drop(params)
+      when 'peer.authority' then Ghostnode::PeerReport.authority(params)
       else raise BadRequest, 'unknown_act'
       end
     end
@@ -39,6 +40,7 @@ module Ghostnode
       raise BadRequest, 'bad_field' unless Ghostnode::SiteApi::FIELDS_USER.include?(field)
 
       Ghostnode::Gate.invalidate_user(sub)
+      Ghostnode::OwnCase.forget(sub) if field == 'deleted'
       if REVOKE_FIELDS.include?(field)
         identity = Identity.find_by(provider: Ghostnode::Gate::PROVIDER, uid: sub)
         revoke_sessions(identity.user) if identity&.user

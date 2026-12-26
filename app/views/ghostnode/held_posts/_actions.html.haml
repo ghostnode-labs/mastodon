@@ -5,6 +5,6 @@
   - Ghostnode::MinorHold.held(report).select { |status| Ghostnode::MinorHold.may_decide?(current_user, status) }.each do |status|
     .flash-message.alert
       = t('ghostnode.held.waiting', id: status.id)
-      = button_to t('ghostnode.held.release'), ghostnode_held_release_path(status.id), method: :post, class: 'button button-secondary', data: { confirm: t('ghostnode.held.confirm_release') }
       - unless Ghostnode::MinorHold.locked?([status.id], current_user)
+        = button_to t('ghostnode.held.release'), ghostnode_held_release_path(status.id), method: :post, class: 'button button-secondary', data: { confirm: t('ghostnode.held.confirm_release') }
         = button_to t('ghostnode.held.delete'), ghostnode_held_post_path(status.id), method: :delete, class: 'button button--destructive', data: { confirm: t('ghostnode.held.confirm_delete') }
