@@ -128,7 +128,9 @@ module Ghostnode
       {
         'id' => status.id.to_s, 'sub' => sub, 'at' => status.created_at.to_i,
         'name' => account.display_name.to_s[0, 100], 'user' => account.username,
-        'text' => full[0, SHOW_CHARS], 'check' => check, 'media' => pictures, 'video' => video
+        'text' => full[0, SHOW_CHARS], 'check' => check, 'media' => pictures, 'video' => video,
+        # the website tells "changed and changed back" apart by this; null = never edited
+        'edited_at' => status.edited_at&.to_i
       }
     end
 

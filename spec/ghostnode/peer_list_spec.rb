@@ -53,6 +53,15 @@ RSpec.describe Ghostnode::PeerList, :ghostnode do
     expect(answer['items'].first).to include('sub' => '42', 'user' => author.account.username, 'text' => 'hello', 'media' => [], 'video' => false)
   end
 
+  it 'gives the time of the last edit, null for a post that was never edited' do
+    fresh = make
+    edited = make
+    edited.update_columns(edited_at: Time.utc(2026, 1, 2, 3, 4, 5))
+    items = list['items'].index_by { |item| item['id'] }
+    expect(items[fresh.id.to_s]).to include('edited_at' => nil)
+    expect(items[edited.id.to_s]).to include('edited_at' => Time.utc(2026, 1, 2, 3, 4, 5).to_i)
+  end
+
   it 'never gives unmarked, unlisted, private, direct, reply, boost, quote, removed or foreign posts' do
     good = make
     make(mark: false)
